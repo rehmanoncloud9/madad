@@ -122,6 +122,11 @@ Little-endian throughout, fields in this exact order:
 | `fusion` | `hybrid` | `{"keyword": <w>, "semantic": <w>}` fusion weights (default 0.5/0.5) |
 | `include_flagged` | all search modes | `true` ranks low-confidence OCR chunks too (default `false`) |
 
+Additive mode (v1): `mode: "autocomplete"` — `query_text` is a prefix (3+
+characters); the response's `suggestions` array holds up to `k` vocabulary
+terms. Additive response field (v1): zero-result keyword/hybrid searches may
+include `suggestions` (nearby vocabulary terms for the unmatched query terms).
+
 Unknown optional fields are ignored by older Engines (forward-tolerant readers).
 
 ### A.5 Registry payload shape
