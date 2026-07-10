@@ -48,7 +48,7 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [x] Implement BM25 scoring
 - [x] Implement from-scratch max-heap and serve top-K results through it
 - [x] Keyword search end to end: query → ranked results with source, page/slide, snippet, score; <50 ms at 10k chunks — measured 0.72 ms median at 10k, ~1130× over linear scan at 50k (`engine\build.bat bench`)
-- [ ] Implement at least two from-scratch sorting algorithms used in result ranking; benchmark them — quicksort + heapsort implemented and used in ranking; head-to-head sort benchmark still to do
+- [x] Implement at least two from-scratch sorting algorithms used in result ranking; benchmark them — quicksort vs. heapsort head-to-head in `build\bench_vocab.exe` (random/sorted/reverse at 200k)
 
 **Vector & hybrid search**
 - [x] Implement the from-scratch KD-tree over embeddings
@@ -58,10 +58,10 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [x] Implement hybrid score fusion with configurable weights through the top-K heap
 
 **Vocabulary structures**
-- [ ] Implement the trie and autocomplete: 3+ char prefix → ≤5 suggestions in <10 ms
-- [ ] Implement the baseline BST (insert, delete, find), then upgrade to AVL with rebalancing
-- [ ] Run the AVL vs. trie vs. hash table comparison (lookup, memory); produce the table and plot
-- [ ] Zero-result queries suggest nearby vocabulary terms
+- [x] Implement the trie and autocomplete: 3+ char prefix → ≤5 suggestions in <10 ms — measured 1.5 ms at 20k terms
+- [x] Implement the baseline BST (insert, delete, find), then upgrade to AVL with rebalancing
+- [ ] Run the AVL vs. trie vs. hash table comparison (lookup, memory); produce the table and plot — table done (`build\bench_vocab.exe`: hash 0.04 µs / trie 0.16 µs / AVL 0.25 µs per lookup; degenerate-BST exhibit included); plot pending
+- [x] Zero-result queries suggest nearby vocabulary terms (edit-distance ≤2, "did you mean" in both CLI modes)
 
 **Persistence, graph, quizzes**
 - [ ] Implement custom binary serialization for all index structures with version + checksum headers

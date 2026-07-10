@@ -23,6 +23,9 @@
 #include "../src/vector/common.hpp"
 #include "../src/vector/kdtree.hpp"
 #include "../src/vector/lsh.hpp"
+#include "../src/vocab/search_tree.hpp"
+#include "../src/vocab/trie.hpp"
+#include "../src/vocab/vocabulary.hpp"
 
 using namespace madad;
 
@@ -562,6 +565,95 @@ static void test_hybrid_fusion() {
     CHECK(fuse(Vec<ScoredDoc>(), Vec<ScoredDoc>(), even, 3, 5).size() == 0);
 }
 
+// --- Vocabulary structures (Phase 3) ---------------------------------------------
+
+static void test_trie_autocomplete() {
+    Trie trie;
+    trie.insert("normalization", 12);
+    trie.insert("normal", 30);
+    trie.insert("norms", 4);
+    trie.insert("network", 9);
+    trie.insert("node", 2);
+
+    Vec<Suggestion> sugg = trie.complete("nor", 5);
+    CHECK(sugg.size() == 3);
+    CHECK(sugg[0].term == "normal" && sugg[0].count == 30);  // frequency-ranked
+    CHECK(sugg[1].term == "normalization");
+    CHECK(sugg[2].term == "norms");
+
+    CHECK(trie.complete("no", 5).size() == 0);      // below 3-char minimum
+    CHECK(trie.complete("xyz", 5).size() == 0);     // no such prefix
+    CHECK(trie.complete("normali", 5).size() == 1); // deep prefix
+    CHECK(trie.complete("network", 5).size() == 1); // full term completes itself
+
+    Vec<Suggestion> capped = trie.complete("nor", 2);
+    CHECK(capped.size() == 2);                       // max 5 honored (here 2)
+
+    CHECK(trie.contains("node") && !trie.contains("nod"));
+    trie.insert("node", 3);                          // re-insert accumulates
+    CHECK(trie.complete("nod", 5)[0].count == 5);
+}
+
+static void test_bst_and_avl() {
+    Bst<int> bst;
+    AvlTree<int> avl;
+    // Sorted insertion: the BST's worst case, the AVL's proof of value.
+    const int kN = 500;
+    for (int i = 0; i < kN; ++i) {
+        char key[16];
+        std::snprintf(key, sizeof(key), "term%05d", i);
+        bst.insert(key, i);
+        avl.insert(key, i);
+    }
+    CHECK(bst.size() == kN && avl.size() == kN);
+    CHECK(bst.height() == kN);        // degenerated to a linked list
+    CHECK(avl.height() <= 10);        // ~log2(500) ≈ 9, balance enforced
+    CHECK(avl.is_balanced());
+
+    CHECK(*bst.find("term00250") == 250 && *avl.find("term00250") == 250);
+    CHECK(bst.find("absent") == nullptr && avl.find("absent") == nullptr);
+
+    // Update-in-place, not duplicate.
+    avl.insert("term00250", -7);
+    CHECK(avl.size() == kN && *avl.find("term00250") == -7);
+
+    // Deletion: leaf, one-child, and two-child paths, balance kept throughout.
+    for (int i = 0; i < kN; i += 3) {
+        char key[16];
+        std::snprintf(key, sizeof(key), "term%05d", i);
+        CHECK(avl.erase(key));
+        CHECK(bst.erase(key));
+    }
+    CHECK(avl.is_balanced());
+    CHECK(avl.size() == bst.size());
+    CHECK(avl.find("term00000") == nullptr && avl.find("term00001") != nullptr);
+    CHECK(!avl.erase("term00000"));  // already gone
+}
+
+static void test_levenshtein_and_nearby() {
+    CHECK(levenshtein_capped("normalization", "normalization", 2) == 0);
+    CHECK(levenshtein_capped("normalizaton", "normalization", 2) == 1);   // deletion
+    CHECK(levenshtein_capped("normelizatun", "normalization", 2) > 2);    // too far
+    CHECK(levenshtein_capped("kitten", "sitting", 3) == 3);
+    CHECK(levenshtein_capped("abc", "xyz", 2) == 3);                      // capped
+
+    Vec<ChunkRecord> chunks = retrieval_corpus();
+    InvertedIndex index;
+    index.build(chunks);
+    Vocabulary vocab;
+    vocab.build(index);
+    CHECK(vocab.term_count() == index.vocabulary_size());
+    CHECK(vocab.contains("normalization"));
+
+    // Misspelled query term → the real term comes back.
+    Vec<Suggestion> near = vocab.nearby("normalizatio", 3);
+    CHECK(!near.empty() && near[0].term == "normalization");
+
+    // Autocomplete through the vocabulary facade.
+    Vec<Suggestion> sugg = vocab.autocomplete("ser", 5);
+    CHECK(!sugg.empty() && sugg[0].term == "serializability");
+}
+
 int main(int argc, char** argv) {
     g_tmp_dir = (argc > 1) ? argv[1] : ".";
     test_vec();
@@ -582,6 +674,9 @@ int main(int argc, char** argv) {
     test_kdtree_matches_brute_force();
     test_lsh_recall_on_clusters();
     test_hybrid_fusion();
+    test_trie_autocomplete();
+    test_bst_and_avl();
+    test_levenshtein_and_nearby();
     if (g_failures == 0) {
         std::printf("OK: %d checks passed\n", g_checks);
         return 0;
