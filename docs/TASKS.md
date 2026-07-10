@@ -51,11 +51,11 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [ ] Implement at least two from-scratch sorting algorithms used in result ranking; benchmark them — quicksort + heapsort implemented and used in ranking; head-to-head sort benchmark still to do
 
 **Vector & hybrid search**
-- [ ] Implement the from-scratch KD-tree over embeddings
-- [ ] Semantic search end to end (query embedding in via protocol → top-K); <100 ms at 10k chunks
-- [ ] Implement from-scratch LSH as the high-dimension alternative
-- [ ] Run the KD-tree vs. LSH comparison study; capture where each degrades/wins (report artifact)
-- [ ] Implement hybrid score fusion with configurable weights through the top-K heap
+- [x] Implement the from-scratch KD-tree over embeddings
+- [x] Semantic search end to end (query embedding in via protocol → top-K); <100 ms at 10k chunks — measured 6 ms worst case at 10k×384 (`engine\build.bat` then `build\bench_vector.exe`)
+- [x] Implement from-scratch LSH as the high-dimension alternative
+- [ ] Run the KD-tree vs. LSH comparison study; capture where each degrades/wins (report artifact) — benchmark harness done and telling the right story (KD-tree exact but worse than brute at 384 dims; LSH 36× faster there at r@10 0.56); full write-up with plots pending
+- [x] Implement hybrid score fusion with configurable weights through the top-K heap
 
 **Vocabulary structures**
 - [ ] Implement the trie and autocomplete: 3+ char prefix → ≤5 suggestions in <10 ms

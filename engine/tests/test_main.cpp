@@ -17,8 +17,12 @@
 #include "../src/core/sort.hpp"
 #include "../src/core/vec.hpp"
 #include "../src/io/loaders.hpp"
+#include "../src/retrieval/hybrid.hpp"
 #include "../src/retrieval/keyword.hpp"
 #include "../src/retrieval/tokenizer.hpp"
+#include "../src/vector/common.hpp"
+#include "../src/vector/kdtree.hpp"
+#include "../src/vector/lsh.hpp"
 
 using namespace madad;
 
@@ -445,6 +449,119 @@ static void test_snippet() {
     CHECK(snip.size() < text.size() + 8);
 }
 
+// --- Vector search (Phase 3) -----------------------------------------------------
+
+struct TestRng {
+    uint64_t state = 12345;
+    uint64_t next() {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        return state;
+    }
+    float uniform() {  // [-1, 1)
+        return static_cast<float>(next() % 20000) / 10000.0f - 1.0f;
+    }
+};
+
+// Clustered points look like real embeddings: centers + small noise.
+static Vec<float> clustered_points(uint32_t n, uint32_t dim, uint32_t clusters,
+                                   TestRng& rng) {
+    Vec<float> centers;
+    for (uint32_t i = 0; i < clusters * dim; ++i) centers.push_back(rng.uniform());
+    Vec<float> pts;
+    pts.reserve(static_cast<size_t>(n) * dim);
+    for (uint32_t p = 0; p < n; ++p) {
+        uint32_t c = static_cast<uint32_t>(rng.next() % clusters);
+        for (uint32_t d = 0; d < dim; ++d)
+            pts.push_back(centers[c * dim + d] + rng.uniform() * 0.1f);
+    }
+    return pts;
+}
+
+static void test_kdtree_matches_brute_force() {
+    TestRng rng;
+    const uint32_t dims[] = {8, 64};
+    for (uint32_t dim : dims) {
+        Vec<float> pts = clustered_points(600, dim, 12, rng);
+        NormalizedVectors vectors;
+        vectors.build(pts.begin(), 600, dim);
+        KdTree tree;
+        tree.build(vectors);
+
+        for (int q = 0; q < 20; ++q) {
+            Vec<float> query;
+            for (uint32_t d = 0; d < dim; ++d) query.push_back(rng.uniform());
+            normalize(query.begin(), dim);
+
+            Vec<ScoredDoc> exact = brute_force_knn(vectors, query.begin(), 10);
+            Vec<ScoredDoc> tree_hits = tree.search(query.begin(), 10);
+            CHECK(tree_hits.size() == exact.size());
+            // KD-tree k-NN is exact: identical scores in identical order
+            // (indexes may differ only on exact ties).
+            for (size_t i = 0; i < exact.size() && i < tree_hits.size(); ++i) {
+                double diff = exact[i].score - tree_hits[i].score;
+                CHECK(diff < 1e-9 && diff > -1e-9);
+            }
+        }
+    }
+}
+
+static void test_lsh_recall_on_clusters() {
+    TestRng rng;
+    const uint32_t dim = 64;
+    Vec<float> pts = clustered_points(800, dim, 10, rng);
+    NormalizedVectors vectors;
+    vectors.build(pts.begin(), 800, dim);
+    Lsh lsh(12, 10);
+    lsh.build(vectors);
+
+    // Query = an indexed point, jittered: its cluster must be found.
+    int found_top1 = 0;
+    const int kQueries = 30;
+    for (int q = 0; q < kQueries; ++q) {
+        uint32_t target = static_cast<uint32_t>(rng.next() % 800);
+        Vec<float> query;
+        for (uint32_t d = 0; d < dim; ++d)
+            query.push_back(vectors.row(target)[d] + rng.uniform() * 0.02f);
+        normalize(query.begin(), dim);
+
+        Vec<ScoredDoc> exact = brute_force_knn(vectors, query.begin(), 1);
+        Vec<ScoredDoc> approx = lsh.search(query.begin(), 1);
+        if (!approx.empty() && !exact.empty() &&
+            approx[0].chunk_index == exact[0].chunk_index)
+            ++found_top1;
+        CHECK(lsh.last_candidates() < 800);  // must not degenerate to full scan
+    }
+    // Approximate structure: demand good-but-not-perfect recall.
+    CHECK(found_top1 >= kQueries * 2 / 3);
+}
+
+static void test_hybrid_fusion() {
+    // Doc 0 only in keyword list, doc 1 in both, doc 2 only in semantic list.
+    Vec<ScoredDoc> kw, sem;
+    kw.push_back(ScoredDoc{0, 8.0});
+    kw.push_back(ScoredDoc{1, 4.0});
+    sem.push_back(ScoredDoc{1, 0.9});
+    sem.push_back(ScoredDoc{2, 0.8});
+
+    FusionWeights even;
+    Vec<ScoredDoc> fused = fuse(kw, sem, even, 3, 5);
+    CHECK(fused.size() == 3);
+    CHECK(fused[0].chunk_index == 1);  // present in both lists wins
+
+    // Weights are configurable and change the order: all-keyword ranks doc 0 first.
+    FusionWeights kw_only;
+    kw_only.keyword = 1.0;
+    kw_only.semantic = 0.0;
+    fused = fuse(kw, sem, kw_only, 3, 5);
+    CHECK(fused.size() == 2);  // semantic-only doc 2 contributes nothing
+    CHECK(fused[0].chunk_index == 0);
+
+    // Empty lists are fine.
+    CHECK(fuse(Vec<ScoredDoc>(), Vec<ScoredDoc>(), even, 3, 5).size() == 0);
+}
+
 int main(int argc, char** argv) {
     g_tmp_dir = (argc > 1) ? argv[1] : ".";
     test_vec();
@@ -462,6 +579,9 @@ int main(int argc, char** argv) {
     test_linear_scan_agrees_with_index();
     test_low_confidence_excluded_by_default();
     test_snippet();
+    test_kdtree_matches_brute_force();
+    test_lsh_recall_on_clusters();
+    test_hybrid_fusion();
     if (g_failures == 0) {
         std::printf("OK: %d checks passed\n", g_checks);
         return 0;
