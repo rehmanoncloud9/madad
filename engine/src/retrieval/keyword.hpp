@@ -43,6 +43,17 @@ public:
     size_t vocabulary_size() const { return postings_.size(); }
     size_t indexed_docs() const { return ndocs_; }
 
+    // Visit every indexed term: fn(term, document_frequency, total_tf).
+    // The vocabulary structures (trie, AVL, suggestions) build from this.
+    template <typename Fn>
+    void for_each_term(Fn fn) const {
+        postings_.for_each([&](const std::string& term, const Vec<Posting>& list) {
+            uint32_t total_tf = 0;
+            for (size_t i = 0; i < list.size(); ++i) total_tf += list[i].tf;
+            fn(term, static_cast<uint32_t>(list.size()), total_tf);
+        });
+    }
+
 private:
     HashTable<Vec<Posting>> postings_;
     Vec<uint32_t> doc_len_;      // token count per doc (0 for empty)

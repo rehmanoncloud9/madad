@@ -25,6 +25,7 @@
 #include "../retrieval/tokenizer.hpp"
 #include "../vector/kdtree.hpp"
 #include "../vector/lsh.hpp"
+#include "../vocab/vocabulary.hpp"
 
 using madad::ChunkRecord;
 using madad::CourseEntry;
@@ -37,7 +38,7 @@ using madad::Vec;
 
 namespace {
 
-const char* kEngineVersion = "0.2.0";
+const char* kEngineVersion = "0.3.0";
 
 struct Options {
     std::string data_dir = "data";
@@ -75,6 +76,7 @@ struct LoadedCourse {
     madad::NormalizedVectors vectors;
     madad::KdTree kdtree;
     madad::Lsh lsh;
+    madad::Vocabulary vocab;
     bool ready = false;
 
     void load(const Options& opt, const std::string& course) {
@@ -84,7 +86,22 @@ struct LoadedCourse {
                       index.embeddings.dimension);
         kdtree.build(vectors);
         lsh.build(vectors);
+        vocab.build(keyword);
         ready = true;
+    }
+
+    // "Did you mean": nearby vocabulary terms for query terms with no hits.
+    Vec<madad::Suggestion> zero_result_suggestions(const std::string& query) const {
+        Vec<std::string> terms;
+        madad::tokenize(query, terms);
+        Vec<madad::Suggestion> out;
+        for (size_t t = 0; t < terms.size() && out.size() < 5; ++t) {
+            if (vocab.contains(terms[t])) continue;
+            Vec<madad::Suggestion> near = vocab.nearby(terms[t], 2);
+            for (size_t i = 0; i < near.size() && out.size() < 5; ++i)
+                out.push_back(near[i]);
+        }
+        return out;
     }
 
     // Semantic top-k, filtered for flagged chunks (post-filter keeps the
@@ -183,9 +200,11 @@ int run_json_mode(const Options& opt) {
     }
     delete req;
 
-    if (mode != "keyword" && mode != "semantic" && mode != "hybrid" && mode != "graph") {
+    if (mode != "keyword" && mode != "semantic" && mode != "hybrid" &&
+        mode != "graph" && mode != "autocomplete") {
         emit_json_error("bad_request",
-                        "mode must be keyword|semantic|hybrid|graph, got '" + mode + "'");
+                        "mode must be keyword|semantic|hybrid|graph|autocomplete, "
+                        "got '" + mode + "'");
         return 1;
     }
     if ((mode == "semantic" || mode == "hybrid") && !has_embedding) {
@@ -216,6 +235,22 @@ int run_json_mode(const Options& opt) {
             emit_json_error("not_implemented",
                             "graph mode arrives with the concept-graph module");
             return 1;
+        }
+        if (mode == "autocomplete") {
+            QueryTimer timer;
+            Vec<madad::Suggestion> sugg =
+                loaded.vocab.autocomplete(query_text, static_cast<size_t>(k));
+            double ms = timer.elapsed_ms();
+            log_query(opt, mode, course, ms, sugg.size(), query_text);
+            std::string out = "{\"ok\":true,\"mode\":\"autocomplete\",\"suggestions\":[";
+            for (size_t i = 0; i < sugg.size(); ++i) {
+                if (i) out += ",";
+                out += "{\"term\":\"" + madad::json_escape(sugg[i].term) +
+                       "\",\"count\":" + std::to_string(sugg[i].count) + "}";
+            }
+            out += "]}";
+            std::cout << out << std::endl;
+            return 0;
         }
         if (has_embedding &&
             embedding.size() != loaded.index.embeddings.dimension) {
@@ -267,7 +302,18 @@ int run_json_mode(const Options& opt) {
             append_result_json(out, chunk, hits[i].score,
                                madad::make_snippet(chunk.text, terms));
         }
-        out += "]}";
+        out += "]";
+        if (hits.empty() && mode != "semantic") {
+            // Dead ends still move the user forward (user story 17).
+            Vec<madad::Suggestion> sugg = loaded.zero_result_suggestions(query_text);
+            out += ",\"suggestions\":[";
+            for (size_t i = 0; i < sugg.size(); ++i) {
+                if (i) out += ",";
+                out += "\"" + madad::json_escape(sugg[i].term) + "\"";
+            }
+            out += "]";
+        }
+        out += "}";
         std::cout << out << std::endl;
         return 0;
     } catch (const EngineError& e) {
@@ -285,6 +331,7 @@ void print_help() {
         "  use <course>       load a course\n"
         "  mode <m>           keyword | semantic | hybrid | graph\n"
         "  k <n>              number of results\n"
+        "  suggest <prefix>   autocomplete a 3+ character prefix\n"
         "  history            recent queries (newest last)\n"
         "  <query text>       run a query in the current mode\n"
         "  help               this text\n"
@@ -359,6 +406,19 @@ int run_interactive(const Options& opt) {
             int n = std::atoi(line.c_str() + 2);
             if (n > 0) { k = n; std::cout << "k: " << k << "\n"; }
             else std::cout << "k must be a positive integer\n";
+        } else if (line.compare(0, 8, "suggest ") == 0) {
+            if (!loaded.ready) {
+                std::cout << "no course loaded — 'use <course>' first\n";
+            } else {
+                std::string prefix = line.substr(8);
+                Vec<madad::Suggestion> sugg = loaded.vocab.autocomplete(prefix, 5);
+                if (prefix.size() < madad::Trie::kMinPrefix)
+                    std::cout << "prefix must be at least 3 characters\n";
+                else if (sugg.empty())
+                    std::cout << "no completions for '" << prefix << "'\n";
+                for (size_t i = 0; i < sugg.size(); ++i)
+                    std::cout << "  " << sugg[i].term << " (" << sugg[i].count << ")\n";
+            }
         } else if (line == "history") {
             if (history.empty()) std::cout << "no queries yet\n";
             size_t i = 1;
@@ -385,8 +445,14 @@ int run_interactive(const Options& opt) {
                 log_query(opt, mode, course_id, ms, hits.size(), line);
 
                 if (hits.empty()) {
-                    std::cout << "no results (vocabulary suggestions arrive with "
-                              << "the trie module)\n";
+                    std::cout << "no results";
+                    Vec<madad::Suggestion> sugg = loaded.zero_result_suggestions(line);
+                    if (!sugg.empty()) {
+                        std::cout << " — did you mean:";
+                        for (size_t i = 0; i < sugg.size(); ++i)
+                            std::cout << (i ? ", " : " ") << sugg[i].term;
+                    }
+                    std::cout << "\n";
                 } else {
                     Vec<std::string> terms;
                     madad::tokenize(line, terms);

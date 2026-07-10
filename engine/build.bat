@@ -6,7 +6,7 @@ rem        build.bat test   (builds, then runs the test suite)
 rem        build.bat bench  (builds, then runs the keyword benchmark)
 
 setlocal
-set SRC=src\core\crc32.cpp src\core\json.cpp src\io\loaders.cpp src\retrieval\tokenizer.cpp src\retrieval\keyword.cpp src\retrieval\hybrid.cpp src\vector\common.cpp src\vector\kdtree.cpp src\vector\lsh.cpp
+set SRC=src\core\crc32.cpp src\core\json.cpp src\io\loaders.cpp src\retrieval\tokenizer.cpp src\retrieval\keyword.cpp src\retrieval\hybrid.cpp src\vector\common.cpp src\vector\kdtree.cpp src\vector\lsh.cpp src\vocab\trie.cpp src\vocab\vocabulary.cpp
 set FLAGS=-std=c++14 -O2 -Wall -Wextra
 
 if not exist build mkdir build
@@ -25,6 +25,10 @@ if errorlevel 1 exit /b 1
 
 echo [build] bench_vector.exe
 g++ %FLAGS% %SRC% benchmarks\bench_vector.cpp -o build\bench_vector.exe
+if errorlevel 1 exit /b 1
+
+echo [build] bench_vocab.exe
+g++ %FLAGS% %SRC% benchmarks\bench_vocab.cpp -o build\bench_vocab.exe
 if errorlevel 1 exit /b 1
 
 if "%1"=="test" (
