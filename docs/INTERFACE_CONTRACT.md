@@ -114,7 +114,17 @@ Little-endian throughout, fields in this exact order:
 
 `chunk_id` is written by the Brain and **opaque to the Engine** (a unique string key). The Brain generates deterministic IDs from `(course_id, source_file, page_or_slide, sequence, text)` so unchanged content keeps its ID across re-ingestions — this keeps the standing evaluation dataset's expected-chunk references stable.
 
-### A.4 Registry payload shape
+### A.4 Optional query-protocol fields (v1, additive per §7)
+
+| Field | Applies to | Meaning |
+|---|---|---|
+| `ann` | `semantic`, `hybrid` | Vector structure: `"kdtree"` (default, exact) or `"lsh"` (approximate) |
+| `fusion` | `hybrid` | `{"keyword": <w>, "semantic": <w>}` fusion weights (default 0.5/0.5) |
+| `include_flagged` | all search modes | `true` ranks low-confidence OCR chunks too (default `false`) |
+
+Unknown optional fields are ignored by older Engines (forward-tolerant readers).
+
+### A.5 Registry payload shape
 
 ```json
 {"courses": {"<course_id>": {"semester": "...", "index_paths": {"chunks": "...", "embeddings": "...", "tfidf_vocab": "..."},
