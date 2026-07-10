@@ -1,11 +1,12 @@
 @echo off
 rem Madad Engine build (MinGW g++, C++14). ASCII only in this file: cmd
 rem mis-parses non-ASCII bytes in batch scripts.
-rem Usage: build.bat        (builds engine + tests)
+rem Usage: build.bat        (builds engine + tests + benchmarks)
 rem        build.bat test   (builds, then runs the test suite)
+rem        build.bat bench  (builds, then runs the keyword benchmark)
 
 setlocal
-set SRC=src\core\crc32.cpp src\core\json.cpp src\io\loaders.cpp
+set SRC=src\core\crc32.cpp src\core\json.cpp src\io\loaders.cpp src\retrieval\tokenizer.cpp src\retrieval\keyword.cpp
 set FLAGS=-std=c++14 -O2 -Wall -Wextra
 
 if not exist build mkdir build
@@ -18,9 +19,17 @@ echo [build] engine_tests.exe
 g++ %FLAGS% %SRC% tests\test_main.cpp -o build\engine_tests.exe
 if errorlevel 1 exit /b 1
 
+echo [build] bench_keyword.exe
+g++ %FLAGS% %SRC% benchmarks\bench_keyword.cpp -o build\bench_keyword.exe
+if errorlevel 1 exit /b 1
+
 if "%1"=="test" (
     if not exist build\test_tmp mkdir build\test_tmp
     build\engine_tests.exe build\test_tmp
+    exit /b %errorlevel%
+)
+if "%1"=="bench" (
+    build\bench_keyword.exe %2 %3 %4
     exit /b %errorlevel%
 )
 echo done.
