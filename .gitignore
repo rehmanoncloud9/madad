@@ -1,0 +1,26 @@
+# Per-user generated content (interface files, indexes, registry, models) — deleting this is a full reset
+data/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# C++ build outputs
+engine/build/
+*.o
+*.obj
+*.exe
+*.exp
+*.lib
+*.pdb
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
