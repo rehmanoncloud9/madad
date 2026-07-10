@@ -82,6 +82,47 @@ course_id → { semester, index_paths, chunk_count, last_indexed, format_version
 
 Single source of truth for which courses exist and where their index files live. The Brain writes it during ingestion; the Engine reads it to load courses. Re-ingesting a course replaces its entry and files cleanly (idempotent ingestion).
 
+## Appendix A — Concrete Encodings (v1)
+
+Byte-level encodings both halves implement. This appendix resolves ambiguity in the formats above; it does not change them. Every file type starts at `format_version: 1`.
+
+### A.1 JSON-family files (chunk JSONL, TF-IDF vocabulary, quiz metadata, topics.json, concept graph, registry)
+
+- **Line 1 (header):** one compact JSON object terminated by `\n` (LF, no CR):
+  `{"format_version": <int>, "checksum": <uint32>, "created_at": "<ISO 8601 UTC>"}`
+- **Payload:** every byte after the header line's `\n`, encoded UTF-8.
+  - JSONL files (chunks): one JSON object per LF-terminated line.
+  - Single-document JSON files (registry, vocab, quiz, topics, graph): one JSON document (pretty-printing allowed — the checksum covers the bytes as written).
+- **Checksum:** CRC32 (IEEE 802.3, polynomial `0xEDB88320`, i.e. `zlib.crc32`) of the exact payload bytes, as an unsigned 32-bit decimal integer.
+
+### A.2 Embedding file (binary)
+
+Little-endian throughout, fields in this exact order:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic, ASCII `MDEB` |
+| 4 | 4 | `format_version`, uint32 |
+| 8 | 4 | `checksum`, uint32 — CRC32 (as A.1) of the payload bytes |
+| 12 | 24 | `created_at`, ASCII ISO 8601 UTC, NUL-padded |
+| 36 | 4 | `count`, uint32 |
+| 40 | 4 | `dimension`, uint32 |
+| 44 | 8 | `dtype`, ASCII NUL-padded; v1 is always `float32` |
+| 52 | `count × dimension × 4` | payload: row-major float32 values |
+
+### A.3 Chunk IDs
+
+`chunk_id` is written by the Brain and **opaque to the Engine** (a unique string key). The Brain generates deterministic IDs from `(course_id, source_file, page_or_slide, sequence, text)` so unchanged content keeps its ID across re-ingestions — this keeps the standing evaluation dataset's expected-chunk references stable.
+
+### A.4 Registry payload shape
+
+```json
+{"courses": {"<course_id>": {"semester": "...", "index_paths": {"chunks": "...", "embeddings": "...", "tfidf_vocab": "..."},
+             "chunk_count": 0, "last_indexed": "<ISO 8601>", "format_version": 1}}}
+```
+
+`index_paths` are relative to the registry file's directory. Data layout: `data/registry.json`, `data/courses/<course_id>/…` — one self-contained directory per course.
+
 ## Versioning Expectations
 
 - Each file type versions independently; bump on any field addition, removal, or semantic change.
