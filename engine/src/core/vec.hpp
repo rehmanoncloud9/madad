@@ -53,6 +53,12 @@ public:
 
     void reserve(size_t n) { if (n > cap_) grow(n); }
     void clear() { size_ = 0; }
+    void remove_last() { if (size_) --size_; }
+    void resize(size_t n) {
+        reserve(n);
+        for (size_t i = size_; i < n; ++i) data_[i] = T();
+        size_ = n;
+    }
 
     T& operator[](size_t i) { return data_[i]; }
     const T& operator[](size_t i) const { return data_[i]; }
