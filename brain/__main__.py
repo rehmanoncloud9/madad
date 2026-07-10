@@ -40,6 +40,41 @@ def cmd_ingest(args) -> int:
     return 0
 
 
+def cmd_query(args) -> int:
+    from .engine_client import EngineClientError, search
+
+    embedder = None
+    if args.mode in ("semantic", "hybrid"):
+        if args.dev_hash_embedder:
+            from .features import HashEmbedder
+            print("WARNING: dev/test hash embedder — meaningless vectors",
+                  file=sys.stderr)
+            embedder = HashEmbedder()
+        else:
+            from .features import SentenceTransformerEmbedder
+            embedder = SentenceTransformerEmbedder(args.model)
+
+    try:
+        response = search(args.text, args.course, mode=args.mode, k=args.k,
+                          embedder=embedder, engine_path=args.engine,
+                          data_dir=args.data_dir, ann=args.ann)
+    except EngineClientError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+
+    results = response.get("results", [])
+    if not results:
+        print("no results")
+        return 0
+    for i, r in enumerate(results, start=1):
+        print(f"{i}. [{r['score']:.3f}] {r['source_file']} ({r['page_or_slide']}, "
+              f"{r['doc_type']})")
+        print(f"   {r['snippet']}")
+    print(f"({len(results)} results in {response.get('latency_ms', '?')} ms, "
+          f"mode {response.get('mode')})")
+    return 0
+
+
 def cmd_courses(args) -> int:
     import os
     try:
@@ -73,6 +108,21 @@ def main(argv=None) -> int:
     p_ingest.add_argument("--dev-hash-embedder", action="store_true",
                           help="TEST ONLY: model-free deterministic embedder")
     p_ingest.set_defaults(func=cmd_ingest)
+
+    p_query = sub.add_parser("query",
+                             help="embed a query and search via the Engine")
+    p_query.add_argument("text")
+    p_query.add_argument("--course", required=True)
+    p_query.add_argument("--mode", default="hybrid",
+                         choices=["keyword", "semantic", "hybrid"])
+    p_query.add_argument("-k", type=int, default=5)
+    p_query.add_argument("--ann", choices=["kdtree", "lsh"], default=None)
+    p_query.add_argument("--engine", default="engine/build/madad_engine.exe")
+    p_query.add_argument("--data-dir", default="data")
+    p_query.add_argument("--model", default="sentence-transformers/all-MiniLM-L6-v2")
+    p_query.add_argument("--dev-hash-embedder", action="store_true",
+                         help="TEST ONLY: model-free deterministic embedder")
+    p_query.set_defaults(func=cmd_query)
 
     p_courses = sub.add_parser("courses", help="list registered courses")
     p_courses.add_argument("--data-dir", default="data")
