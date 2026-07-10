@@ -20,8 +20,11 @@
 
 #include "../core/list.hpp"
 #include "../io/loaders.hpp"
+#include "../retrieval/hybrid.hpp"
 #include "../retrieval/keyword.hpp"
 #include "../retrieval/tokenizer.hpp"
+#include "../vector/kdtree.hpp"
+#include "../vector/lsh.hpp"
 
 using madad::ChunkRecord;
 using madad::CourseEntry;
@@ -69,12 +72,33 @@ void log_query(const Options& opt, const std::string& mode, const std::string& c
 struct LoadedCourse {
     CourseIndex index;
     InvertedIndex keyword;
+    madad::NormalizedVectors vectors;
+    madad::KdTree kdtree;
+    madad::Lsh lsh;
     bool ready = false;
 
     void load(const Options& opt, const std::string& course) {
         index = madad::load_course(registry_path(opt), course);
         keyword.build(index.chunks);
+        vectors.build(index.embeddings.data, index.embeddings.count,
+                      index.embeddings.dimension);
+        kdtree.build(vectors);
+        lsh.build(vectors);
         ready = true;
+    }
+
+    // Semantic top-k, filtered for flagged chunks (post-filter keeps the
+    // vector structures unaware of ranking policy).
+    Vec<ScoredDoc> semantic(const float* unit_query, size_t k, bool use_lsh,
+                            bool include_flagged) const {
+        size_t want = include_flagged ? k : k * 4 + 8;  // headroom for filtering
+        Vec<ScoredDoc> raw = use_lsh ? lsh.search(unit_query, want)
+                                     : kdtree.search(unit_query, want);
+        Vec<ScoredDoc> out;
+        for (size_t i = 0; i < raw.size() && out.size() < k; ++i)
+            if (include_flagged || !index.chunks[raw[i].chunk_index].low_confidence)
+                out.push_back(raw[i]);
+        return out;
     }
 };
 
@@ -125,7 +149,38 @@ int run_json_mode(const Options& opt) {
     std::string course = req->getString("course");
     int k = static_cast<int>(req->getNumber("k", 5));
     std::string query_text = req->getString("query_text");
-    bool has_embedding = req->get("query_embedding") != nullptr;
+
+    // Optional fields (contract A.4).
+    std::string ann = req->getString("ann", "kdtree");
+    bool include_flagged = false;
+    if (const JsonValue* f = req->get("include_flagged"))
+        include_flagged = f->asBool();
+    madad::FusionWeights weights;
+    if (const JsonValue* f = req->get("fusion")) {
+        weights.keyword = f->getNumber("keyword", weights.keyword);
+        weights.semantic = f->getNumber("semantic", weights.semantic);
+    }
+
+    Vec<float> embedding;
+    bool has_embedding = false;
+    if (const JsonValue* e = req->get("query_embedding")) {
+        if (e->type() != JsonValue::Array) {
+            delete req;
+            emit_json_error("bad_request", "query_embedding must be an array of numbers");
+            return 1;
+        }
+        embedding.reserve(e->items().size());
+        for (size_t i = 0; i < e->items().size(); ++i) {
+            if (e->items()[i]->type() != JsonValue::Number) {
+                delete req;
+                emit_json_error("bad_request",
+                                "query_embedding must contain only numbers");
+                return 1;
+            }
+            embedding.push_back(static_cast<float>(e->items()[i]->asNumber()));
+        }
+        has_embedding = true;
+    }
     delete req;
 
     if (mode != "keyword" && mode != "semantic" && mode != "hybrid" && mode != "graph") {
@@ -148,19 +203,49 @@ int run_json_mode(const Options& opt) {
         return 1;
     }
 
+    if (ann != "kdtree" && ann != "lsh") {
+        emit_json_error("bad_request", "ann must be 'kdtree' or 'lsh', got '" + ann + "'");
+        return 1;
+    }
+
     try {
         LoadedCourse loaded;
         loaded.load(opt, course);
 
-        if (mode != "keyword") {
+        if (mode == "graph") {
             emit_json_error("not_implemented",
-                            "mode '" + mode + "' is not implemented yet; "
-                            "keyword search is available");
+                            "graph mode arrives with the concept-graph module");
             return 1;
         }
+        if (has_embedding &&
+            embedding.size() != loaded.index.embeddings.dimension) {
+            char msg[128];
+            std::snprintf(msg, sizeof(msg),
+                          "query_embedding has dimension %lu but the index has %u",
+                          static_cast<unsigned long>(embedding.size()),
+                          loaded.index.embeddings.dimension);
+            emit_json_error("bad_request", msg);
+            return 1;
+        }
+        if (has_embedding)
+            madad::normalize(embedding.begin(), static_cast<uint32_t>(embedding.size()));
 
         QueryTimer timer;
-        Vec<ScoredDoc> hits = loaded.keyword.search(query_text, static_cast<size_t>(k));
+        Vec<ScoredDoc> hits;
+        if (mode == "keyword") {
+            hits = loaded.keyword.search(query_text, static_cast<size_t>(k),
+                                         include_flagged);
+        } else if (mode == "semantic") {
+            hits = loaded.semantic(embedding.begin(), static_cast<size_t>(k),
+                                   ann == "lsh", include_flagged);
+        } else {  // hybrid: both lists with headroom, fused through the top-K heap
+            size_t pool = static_cast<size_t>(k) * 4 + 8;
+            Vec<ScoredDoc> kw = loaded.keyword.search(query_text, pool, include_flagged);
+            Vec<ScoredDoc> sem = loaded.semantic(embedding.begin(), pool,
+                                                 ann == "lsh", include_flagged);
+            hits = madad::fuse(kw, sem, weights, static_cast<size_t>(k),
+                               static_cast<uint32_t>(loaded.index.chunks.size()));
+        }
         double ms = timer.elapsed_ms();
         log_query(opt, mode, course, ms, hits.size(), query_text);
 
@@ -282,9 +367,14 @@ int run_interactive(const Options& opt) {
         } else {
             if (!loaded.ready) {
                 std::cout << "no course loaded — 'use <course>' first ('courses' lists them)\n";
-            } else if (mode != "keyword") {
-                std::cout << "mode '" << mode << "' is not implemented yet — "
-                          << "keyword search is available\n";
+            } else if (mode == "semantic" || mode == "hybrid") {
+                // Hard boundary: the Engine never embeds text.
+                std::cout << "mode '" << mode << "' needs a query embedding, which "
+                          << "only the Brain can produce — use the JSON protocol "
+                          << "(e.g. `python -m brain query \"...\" --course "
+                          << course_id << " --mode " << mode << "`)\n";
+            } else if (mode == "graph") {
+                std::cout << "graph mode arrives with the concept-graph module\n";
             } else {
                 history.push_back(line);
                 if (history.size() > kHistoryCap) history.pop_front();
