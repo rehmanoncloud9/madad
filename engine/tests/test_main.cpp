@@ -10,9 +10,15 @@
 #include <string>
 
 #include "../src/core/crc32.hpp"
+#include "../src/core/hash_table.hpp"
+#include "../src/core/heap.hpp"
 #include "../src/core/json.hpp"
+#include "../src/core/list.hpp"
+#include "../src/core/sort.hpp"
 #include "../src/core/vec.hpp"
 #include "../src/io/loaders.hpp"
+#include "../src/retrieval/keyword.hpp"
+#include "../src/retrieval/tokenizer.hpp"
 
 using namespace madad;
 
@@ -254,6 +260,191 @@ static void test_registry_and_course_load() {
     CHECK_THROWS_MSG(load_course(registry, "DBS"), "embedding count");
 }
 
+// --- Core structures (Phase 3) -----------------------------------------------
+
+static void test_linked_lists() {
+    SinglyList<int> s;
+    s.push_front(1);
+    s.push_front(2);
+    s.push_front(3);  // list: 3 2 1
+    CHECK(s.size() == 3);
+    CHECK(*s.find_if([](int v) { return v == 2; }) == 2);
+    CHECK(s.find_if([](int v) { return v == 9; }) == nullptr);
+    CHECK(s.remove_first([](int v) { return v == 2; }));
+    CHECK(s.size() == 2 && s.head()->value == 3 && s.head()->next->value == 1);
+
+    SinglyList<int>::Node* n = s.pop_node();
+    CHECK(n->value == 3 && s.size() == 1);
+    SinglyList<int> other;
+    other.adopt(n);
+    CHECK(other.size() == 1 && other.head()->value == 3);
+
+    DoublyList<std::string> d;
+    d.push_back("first");
+    d.push_back("second");
+    d.push_front("zeroth");
+    CHECK(d.size() == 3);
+    CHECK(d.head()->value == "zeroth" && d.tail()->value == "second");
+    CHECK(d.tail()->prev->value == "first" && d.head()->next->value == "first");
+    d.pop_front();
+    CHECK(d.head()->value == "first" && d.head()->prev == nullptr);
+}
+
+static void test_hash_table() {
+    HashTable<int> t(4);  // tiny initial size forces rehashing
+    for (int i = 0; i < 200; ++i) {
+        char key[16];
+        std::snprintf(key, sizeof(key), "term%d", i);
+        t.get_or_insert(key) = i * 7;
+    }
+    CHECK(t.size() == 200);
+    CHECK(t.bucket_count() > 4);  // rehash happened
+    CHECK(*t.find("term0") == 0 && *t.find("term199") == 199 * 7);
+    CHECK(t.find("absent") == nullptr);
+    t.get_or_insert("term5") = -1;  // update, not duplicate
+    CHECK(t.size() == 200 && *t.find("term5") == -1);
+    CHECK(t.erase("term5") && t.find("term5") == nullptr && t.size() == 199);
+    CHECK(!t.erase("term5"));
+
+    size_t visited = 0;
+    t.for_each([&](const std::string&, const int&) { ++visited; });
+    CHECK(visited == 199);
+}
+
+static void test_heap_and_sorts() {
+    struct Max { bool operator()(int a, int b) const { return a > b; } };
+    BinaryHeap<int, Max> h;
+    int input[] = {5, 1, 9, 3, 9, 0, 7};
+    for (int v : input) h.push(v);
+    CHECK(h.top() == 9);
+    int prev = h.pop();
+    while (!h.empty()) {
+        int cur = h.pop();
+        CHECK(prev >= cur);  // max-heap pops descending
+        prev = cur;
+    }
+
+    // Both sorts, same comparator, same expected order (descending).
+    auto desc = [](int a, int b) { return a > b; };
+    int a1[] = {3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5};
+    int a2[] = {3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5};
+    quick_sort(a1, 11, desc);
+    heap_sort(a2, 11, desc);
+    for (size_t i = 0; i < 11; ++i) {
+        if (i) CHECK(a1[i - 1] >= a1[i]);
+        CHECK(a1[i] == a2[i]);
+    }
+    // Larger adversarial case: already sorted ascending, sort descending.
+    Vec<int> big1, big2;
+    for (int i = 0; i < 5000; ++i) { big1.push_back(i); big2.push_back(i); }
+    quick_sort(big1.begin(), big1.size(), desc);
+    heap_sort(big2.begin(), big2.size(), desc);
+    for (size_t i = 0; i < big1.size(); ++i) {
+        CHECK(big1[i] == 4999 - static_cast<int>(i));
+        CHECK(big1[i] == big2[i]);
+    }
+}
+
+// --- Retrieval (Phase 3) --------------------------------------------------------
+
+static void test_tokenizer() {
+    Vec<std::string> tokens;
+    tokenize("The B-tree indexes support RANGE queries, and the hash-index doesn't!",
+             tokens);
+    // "the"/"and" are stopwords; 1-char "b" dropped; case folded.
+    bool has_tree = false, has_range = false, has_the = false;
+    for (size_t i = 0; i < tokens.size(); ++i) {
+        if (tokens[i] == "tree") has_tree = true;
+        if (tokens[i] == "range") has_range = true;
+        if (tokens[i] == "the") has_the = true;
+    }
+    CHECK(has_tree && has_range && !has_the);
+    CHECK(is_stopword("the") && !is_stopword("normalization"));
+}
+
+static Vec<ChunkRecord> retrieval_corpus() {
+    const char* texts[] = {
+        "A primary key uniquely identifies each row in a relational table.",
+        "Foreign keys enforce referential integrity between related tables.",
+        "Normalization organizes tables to reduce redundancy and anomalies.",
+        "B-tree indexes support range queries and speed up lookups.",
+        "Two-phase locking guarantees serializability of transactions.",
+        "The primary key of the fact table is often a composite key key key.",
+    };
+    Vec<ChunkRecord> chunks;
+    for (int i = 0; i < 6; ++i) {
+        ChunkRecord c;
+        char id[8];
+        std::snprintf(id, sizeof(id), "c%d", i);
+        c.chunk_id = id;
+        c.text = texts[i];
+        chunks.push_back(std::move(c));
+    }
+    return chunks;
+}
+
+static void test_keyword_search() {
+    Vec<ChunkRecord> chunks = retrieval_corpus();
+    InvertedIndex index;
+    index.build(chunks);
+    CHECK(index.indexed_docs() == 6);
+    CHECK(index.vocabulary_size() > 20);
+
+    Vec<ScoredDoc> hits = index.search("primary key", 3);
+    CHECK(hits.size() >= 2);
+    // Docs 0 and 5 both match both terms; 5 has more "key"s but is longer.
+    CHECK(hits[0].chunk_index == 0 || hits[0].chunk_index == 5);
+    CHECK(hits[0].score >= hits[1].score);  // ranked descending
+
+    // Single strong term.
+    hits = index.search("normalization", 3);
+    CHECK(hits.size() == 1 && hits[0].chunk_index == 2);
+
+    // No matches → empty, not an error.
+    CHECK(index.search("astrophysics", 3).size() == 0);
+    CHECK(index.search("", 3).size() == 0);
+
+    // k truncates.
+    CHECK(index.search("table tables key", 2).size() == 2);
+}
+
+static void test_linear_scan_agrees_with_index() {
+    Vec<ChunkRecord> chunks = retrieval_corpus();
+    InvertedIndex index;
+    index.build(chunks);
+    const char* queries[] = {"primary key", "range queries", "tables", "locking"};
+    for (const char* q : queries) {
+        Vec<ScoredDoc> a = index.search(q, 6);
+        Vec<ScoredDoc> b = linear_scan_search(chunks, q, 6);
+        CHECK(a.size() == b.size());
+        for (size_t i = 0; i < a.size() && i < b.size(); ++i) {
+            CHECK(a[i].chunk_index == b[i].chunk_index);
+            CHECK(a[i].score - b[i].score < 1e-9 && b[i].score - a[i].score < 1e-9);
+        }
+    }
+}
+
+static void test_low_confidence_excluded_by_default() {
+    Vec<ChunkRecord> chunks = retrieval_corpus();
+    chunks[2].low_confidence = true;  // the only "normalization" doc
+    InvertedIndex index;
+    index.build(chunks);
+    CHECK(index.search("normalization", 3).size() == 0);
+    CHECK(index.search("normalization", 3, /*include_flagged=*/true).size() == 1);
+    CHECK(linear_scan_search(chunks, "normalization", 3).size() == 0);
+}
+
+static void test_snippet() {
+    Vec<std::string> terms;
+    tokenize("serializability", terms);
+    std::string text = "Padding padding padding. Two-phase locking guarantees "
+                       "serializability of transactions even under contention. "
+                       "More trailing text follows here to force the window.";
+    std::string snip = make_snippet(text, terms);
+    CHECK(snip.find("serializability") != std::string::npos);
+    CHECK(snip.size() < text.size() + 8);
+}
+
 int main(int argc, char** argv) {
     g_tmp_dir = (argc > 1) ? argv[1] : ".";
     test_vec();
@@ -263,6 +454,14 @@ int main(int argc, char** argv) {
     test_chunk_loader();
     test_embedding_loader();
     test_registry_and_course_load();
+    test_linked_lists();
+    test_hash_table();
+    test_heap_and_sorts();
+    test_tokenizer();
+    test_keyword_search();
+    test_linear_scan_agrees_with_index();
+    test_low_confidence_excluded_by_default();
+    test_snippet();
     if (g_failures == 0) {
         std::printf("OK: %d checks passed\n", g_checks);
         return 0;

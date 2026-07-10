@@ -41,14 +41,14 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 ## Phase 3 — Engine Core (P0)
 
 **Keyword search**
-- [ ] Implement from-scratch singly/doubly linked lists (unit-tested; doubly linked list backs query history)
-- [ ] Implement the hash table with separate chaining over the custom linked lists
-- [ ] Build the inverted index (tokenization, case folding, basic stopwords) on the hash table
-- [ ] Implement the linear-scan search baseline (kept permanently for benchmarks)
-- [ ] Implement BM25 scoring
-- [ ] Implement from-scratch max-heap and serve top-K results through it
-- [ ] Keyword search end to end: query → ranked results with source, page/slide, snippet, score; <50 ms at 10k chunks
-- [ ] Implement at least two from-scratch sorting algorithms used in result ranking; benchmark them
+- [x] Implement from-scratch singly/doubly linked lists (unit-tested; doubly linked list backs query history)
+- [x] Implement the hash table with separate chaining over the custom linked lists
+- [x] Build the inverted index (tokenization, case folding, basic stopwords) on the hash table
+- [x] Implement the linear-scan search baseline (kept permanently for benchmarks)
+- [x] Implement BM25 scoring
+- [x] Implement from-scratch max-heap and serve top-K results through it
+- [x] Keyword search end to end: query → ranked results with source, page/slide, snippet, score; <50 ms at 10k chunks — measured 0.72 ms median at 10k, ~1130× over linear scan at 50k (`engine\build.bat bench`)
+- [ ] Implement at least two from-scratch sorting algorithms used in result ranking; benchmark them — quicksort + heapsort implemented and used in ranking; head-to-head sort benchmark still to do
 
 **Vector & hybrid search**
 - [ ] Implement the from-scratch KD-tree over embeddings
@@ -72,7 +72,7 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [ ] CLI graph view (text rendering of topics and paths)
 - [ ] Quiz ingestion with metadata (type, date, marks); quiz questions searchable and filterable by doc type
 - [ ] Complete the CLI: mode switch, ingest trigger, and strict JSON stdin/stdout mode per the query protocol
-- [ ] Engine logs every query with latency and mode (usage counter included)
+- [x] Engine logs every query with latency and mode (usage counter included) — data/engine_query.log
 
 **→ Hard gate: all Engine P0 demo-ready.**
 
