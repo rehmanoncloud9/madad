@@ -1,0 +1,121 @@
+# Madad — Implementation Tasks
+
+Checklist derived from the PRD, ordered by phase. Each task is small, has a checkable outcome, and builds on what precedes it. Phases follow the PRD; the Brain's AI track (Phase 4) runs in parallel with Phase 3.
+
+**Gates:** P1 work starts only after all P0 is demo-ready. End of Phase 3 = Engine P0 complete (hard gate). Phase 4 metric suite complete = Brain gate.
+
+---
+
+## Phase 0 — Approvals & Contract
+
+- [ ] Get both instructors' approval for one system with two separated deliverables; record the fallback plan for each half if refused
+- [ ] Confirm STL policy with the DSA instructor (assumption: structures from scratch, STL for strings/I-O only) and record the ruling in ENGINEERING_RULES.md
+- [ ] Freeze the interface contract (review INTERFACE_CONTRACT.md against the PRD, resolve any ambiguity now)
+- [ ] Collect one course's real materials as the development corpus
+- [ ] Write the labeling plan for the topic dataset (which 2 courses, target ≥300 items)
+
+## Phase 1 — Brain Ingestion v1
+
+- [ ] Set up the repo skeleton per PROJECT_STRUCTURE.md (brain/, engine/, evaluation/, data/ gitignored)
+- [ ] Parse PDF and PPTX into raw text with source file + page/slide provenance
+- [ ] Implement text cleaning and chunking (pick an initial strategy; keep it swappable)
+- [ ] Write chunk files (JSONL) with the universal header, all contract fields, and stable chunk IDs
+- [ ] Generate embeddings (chosen local sentence-transformer) and write the binary embedding file, row-aligned with chunks
+- [ ] Build the TF-IDF pipeline and persist the vocabulary file
+- [ ] Implement the registry file: ingestion registers/updates a course entry
+- [ ] Make ingestion idempotent: re-ingesting a course replaces its data cleanly
+- [ ] Produce the per-file ingestion status report (parsed / failed, by name)
+- [ ] Decide the embedding model + dimension via a quick ingestion benchmark on the dev course; record the decision
+
+## Phase 2 — Engine Skeleton & Loaders
+
+- [ ] Set up the C++ build for the Engine with a test runner
+- [ ] Implement the universal header reader/writer: format version, CRC32 checksum; mismatches fail with clear errors
+- [ ] Load chunk files and embedding files; validate row alignment and counts
+- [ ] Read the registry and load a selected course
+- [ ] Build the CLI shell: interactive loop with course switching and stubbed query dispatch
+- [ ] Add DOCX parsing to Brain ingestion
+- [ ] Add OCR ingestion (Tesseract) for images and image-only PDF pages, with confidence captured
+- [ ] Flag low-OCR-confidence chunks in metadata and exclude them from ranking by default; warn the user
+
+## Phase 3 — Engine Core (P0)
+
+**Keyword search**
+- [ ] Implement from-scratch singly/doubly linked lists (unit-tested; doubly linked list backs query history)
+- [ ] Implement the hash table with separate chaining over the custom linked lists
+- [ ] Build the inverted index (tokenization, case folding, basic stopwords) on the hash table
+- [ ] Implement the linear-scan search baseline (kept permanently for benchmarks)
+- [ ] Implement BM25 scoring
+- [ ] Implement from-scratch max-heap and serve top-K results through it
+- [ ] Keyword search end to end: query → ranked results with source, page/slide, snippet, score; <50 ms at 10k chunks
+- [ ] Implement at least two from-scratch sorting algorithms used in result ranking; benchmark them
+
+**Vector & hybrid search**
+- [ ] Implement the from-scratch KD-tree over embeddings
+- [ ] Semantic search end to end (query embedding in via protocol → top-K); <100 ms at 10k chunks
+- [ ] Implement from-scratch LSH as the high-dimension alternative
+- [ ] Run the KD-tree vs. LSH comparison study; capture where each degrades/wins (report artifact)
+- [ ] Implement hybrid score fusion with configurable weights through the top-K heap
+
+**Vocabulary structures**
+- [ ] Implement the trie and autocomplete: 3+ char prefix → ≤5 suggestions in <10 ms
+- [ ] Implement the baseline BST (insert, delete, find), then upgrade to AVL with rebalancing
+- [ ] Run the AVL vs. trie vs. hash table comparison (lookup, memory); produce the table and plot
+- [ ] Zero-result queries suggest nearby vocabulary terms
+
+**Persistence, graph, quizzes**
+- [ ] Implement custom binary serialization for all index structures with version + checksum headers
+- [ ] Achieve <1 s index load at full-semester scale (20k–50k chunks)
+- [ ] Build the concept graph: adjacency structures, co-occurrence edges from chunk topic tags, manual prerequisite edges with provenance
+- [ ] Implement BFS and DFS over the concept graph
+- [ ] Implement Dijkstra "learning path" between two topics
+- [ ] CLI graph view (text rendering of topics and paths)
+- [ ] Quiz ingestion with metadata (type, date, marks); quiz questions searchable and filterable by doc type
+- [ ] Complete the CLI: mode switch, ingest trigger, and strict JSON stdin/stdout mode per the query protocol
+- [ ] Engine logs every query with latency and mode (usage counter included)
+
+**→ Hard gate: all Engine P0 demo-ready.**
+
+## Phase 4 — AI Centerpiece (Brain, parallel track)
+
+**Evaluation foundation**
+- [ ] Create the standing evaluation dataset: 50 `question_NN.json` files with question text, expected chunks, document, topic
+- [ ] Implement from-scratch recall@K and MRR; evaluation script drives the real Engine via the query protocol
+- [ ] One-command evaluation run with per-topic breakdown; wire it up as the weekly integration test
+- [ ] Hand-label the topic seed set (≥300 items across 2 courses; background task, start early)
+
+**Classifiers**
+- [ ] Build the labeled-dataset loader with a held-out split
+- [ ] Train Logistic Regression, SVM, and Random Forest topic classifiers on TF-IDF/embedding features
+- [ ] Implement the embedding-cosine-to-centroid baseline
+- [ ] Implement from-scratch accuracy, precision, recall, F1, and confusion matrix; evaluate all models on the held-out split
+- [ ] Train the MLP (TF-IDF → topic); record loss/accuracy training curves per epoch
+- [ ] Produce the full model-comparison table; select the production tagger (target ≥75% accuracy)
+- [ ] Wire the production tagger into ingestion for auto-tagging; write `topics.json` with provenance
+- [ ] Support manual tag correction that survives re-tagging
+
+**Measurement deliverables**
+- [ ] Run retrieval evaluation: recall@5 (target ≥0.8) and MRR on the standing set
+- [ ] Compare hybrid vs. keyword-only vs. vector-only on the evaluation set
+- [ ] Build the synthetic-chunk generator for the 50k tier (disclosed in reports)
+- [ ] Run Engine benchmarks at 1k/10k/50k: indexed vs. linear scan (target ≥50× at 50k); produce report plots with measured vs. theoretical complexity
+
+**→ Brain gate: full metric suite complete.**
+
+## Phase 5 — P1 Features (only after both gates)
+
+- [ ] Weakness scoring: per-topic quiz-score averages in a hash map; weakest-K via from-scratch min-heap
+- [ ] Priority queue over registered assessment dates
+- [ ] Revision pack: weakest topics + BFS-expanded related topics + linked slides + past questions, reusing existing retrieval only
+- [ ] GUI thin shell over JSON mode: search box with autocomplete, results list with jump info, course selector, graph view, revision pack view, quiz entry form (zero business logic; one-week budget)
+- [ ] Installer: prebuilt Windows Engine binary; Brain bundled (PyInstaller or silent venv bootstrap); first-run download of embedding model + Tesseract with size stated; `install.bat` + 5-step README with screenshots
+- [ ] Validate: fresh Windows laptop, zip to first successful search in under 10 minutes, no manual dependency steps; uninstall = delete one folder
+- [ ] Onboard 5 classmate beta testers using the installer as its first real test
+
+## Phase 6 — Polish & Reports
+
+- [ ] Ask Mode (bonus, only if everything else is done): retrieved chunks → Ollama → cited answer; no retrieval means no answer
+- [ ] Feature freeze
+- [ ] CS250 report: component ownership table, benchmarks, comparison studies, complexity analysis
+- [ ] CS272 report: pipeline grounding, model comparison with all metrics and confusion matrices, MLP training curves, retrieval evaluation
+- [ ] Rehearse both demos (each half standalone-capable)
