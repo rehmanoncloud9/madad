@@ -16,25 +16,25 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 
 ## Phase 1 — Brain Ingestion v1
 
-- [ ] Set up the repo skeleton per PROJECT_STRUCTURE.md (brain/, engine/, evaluation/, data/ gitignored)
-- [ ] Parse PDF and PPTX into raw text with source file + page/slide provenance
-- [ ] Implement text cleaning and chunking (pick an initial strategy; keep it swappable)
-- [ ] Write chunk files (JSONL) with the universal header, all contract fields, and stable chunk IDs
-- [ ] Generate embeddings (chosen local sentence-transformer) and write the binary embedding file, row-aligned with chunks
-- [ ] Build the TF-IDF pipeline and persist the vocabulary file
-- [ ] Implement the registry file: ingestion registers/updates a course entry
-- [ ] Make ingestion idempotent: re-ingesting a course replaces its data cleanly
-- [ ] Produce the per-file ingestion status report (parsed / failed, by name)
+- [x] Set up the repo skeleton per PROJECT_STRUCTURE.md (brain/, engine/, evaluation/, data/ gitignored)
+- [x] Parse PDF and PPTX into raw text with source file + page/slide provenance
+- [x] Implement text cleaning and chunking (pick an initial strategy; keep it swappable) — initial: page/slide boundaries, ~300-word sentence-packed splits, no overlap
+- [x] Write chunk files (JSONL) with the universal header, all contract fields, and stable chunk IDs
+- [x] Generate embeddings (chosen local sentence-transformer) and write the binary embedding file, row-aligned with chunks
+- [x] Build the TF-IDF pipeline and persist the vocabulary file
+- [x] Implement the registry file: ingestion registers/updates a course entry
+- [x] Make ingestion idempotent: re-ingesting a course replaces its data cleanly
+- [x] Produce the per-file ingestion status report (parsed / failed, by name)
 - [ ] Decide the embedding model + dimension via a quick ingestion benchmark on the dev course; record the decision
 
 ## Phase 2 — Engine Skeleton & Loaders
 
-- [ ] Set up the C++ build for the Engine with a test runner
-- [ ] Implement the universal header reader/writer: format version, CRC32 checksum; mismatches fail with clear errors
-- [ ] Load chunk files and embedding files; validate row alignment and counts
-- [ ] Read the registry and load a selected course
-- [ ] Build the CLI shell: interactive loop with course switching and stubbed query dispatch
-- [ ] Add DOCX parsing to Brain ingestion
+- [x] Set up the C++ build for the Engine with a test runner (engine/build.bat, g++ -std=c++14)
+- [x] Implement the universal header reader/writer: format version, CRC32 checksum; mismatches fail with clear errors
+- [x] Load chunk files and embedding files; validate row alignment and counts
+- [x] Read the registry and load a selected course
+- [x] Build the CLI shell: interactive loop with course switching and stubbed query dispatch (JSON stdin/stdout mode included)
+- [x] Add DOCX parsing to Brain ingestion
 - [ ] Add OCR ingestion (Tesseract) for images and image-only PDF pages, with confidence captured
 - [ ] Flag low-OCR-confidence chunks in metadata and exclude them from ranking by default; warn the user
 
