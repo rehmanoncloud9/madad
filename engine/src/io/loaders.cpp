@@ -9,15 +9,20 @@
 
 namespace madad {
 
-namespace {
-
 std::string read_file_bytes(const std::string& path) {
-    std::ifstream in(path.c_str(), std::ios::binary);
+    std::ifstream in(path.c_str(), std::ios::binary | std::ios::ate);
     if (!in) throw EngineError(path + ": file not found or unreadable");
-    std::ostringstream buf;
-    buf << in.rdbuf();
-    return buf.str();
+    std::streamoff size = in.tellg();
+    if (size < 0) throw EngineError(path + ": cannot determine file size");
+    std::string out;
+    out.resize(static_cast<size_t>(size));
+    in.seekg(0);
+    if (size > 0) in.read(&out[0], size);
+    if (!in) throw EngineError(path + ": read failed");
+    return out;
 }
+
+namespace {
 
 // Parent directory of a path ("" when none), tolerating both separators.
 std::string dir_of(const std::string& path) {
@@ -82,6 +87,36 @@ std::string read_json_family_payload(const std::string& path, int max_version) {
     }
     delete header;
     return raw.substr(nl + 1);
+}
+
+uint32_t peek_json_family_checksum(const std::string& path) {
+    std::ifstream in(path.c_str(), std::ios::binary);
+    if (!in) throw EngineError(path + ": file not found or unreadable");
+    std::string line;
+    if (!std::getline(in, line))
+        throw EngineError(path + ": missing header line");
+    std::string error;
+    JsonValue* header = json_parse(line, error);
+    if (!header)
+        throw EngineError(path + ": unreadable header line: " + error);
+    const JsonValue* sum = header->get("checksum");
+    if (!sum || sum->type() != JsonValue::Number) {
+        delete header;
+        throw EngineError(path + ": header has no checksum");
+    }
+    uint32_t checksum = static_cast<uint32_t>(sum->asNumber());
+    delete header;
+    return checksum;
+}
+
+uint32_t peek_embedding_checksum(const std::string& path) {
+    std::ifstream in(path.c_str(), std::ios::binary);
+    if (!in) throw EngineError(path + ": file not found or unreadable");
+    unsigned char head[12];
+    in.read(reinterpret_cast<char*>(head), 12);
+    if (in.gcount() != 12 || std::memcmp(head, "MDEB", 4) != 0)
+        throw EngineError(path + ": not an embedding file");
+    return read_u32le(head + 8);
 }
 
 Vec<ChunkRecord> load_chunks(const std::string& path) {

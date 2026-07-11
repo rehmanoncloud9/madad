@@ -79,8 +79,17 @@ struct CourseIndex {
     EmbeddingMatrix embeddings;
 };
 
+// Whole file → string in one preallocated read (streambuf-based reads are
+// too slow for the 70+ MB embedding files at the 50k tier's <1 s budget).
+std::string read_file_bytes(const std::string& path);
+
 // JSON-family file: verify header line + CRC32, return the payload bytes.
 std::string read_json_family_payload(const std::string& path, int max_version);
+
+// Read only the stored checksum from a file's header — no payload
+// verification. Used for cheap staleness checks against the index cache.
+uint32_t peek_json_family_checksum(const std::string& path);
+uint32_t peek_embedding_checksum(const std::string& path);
 
 Vec<ChunkRecord> load_chunks(const std::string& path);
 EmbeddingMatrix load_embeddings(const std::string& path);
