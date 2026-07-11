@@ -121,6 +121,7 @@ Little-endian throughout, fields in this exact order:
 | `ann` | `semantic`, `hybrid` | Vector structure: `"kdtree"` (default, exact) or `"lsh"` (approximate) |
 | `fusion` | `hybrid` | `{"keyword": <w>, "semantic": <w>}` fusion weights (default 0.5/0.5) |
 | `include_flagged` | all search modes | `true` ranks low-confidence OCR chunks too (default `false`) |
+| `doc_type` | `keyword`, `semantic`, `hybrid` | Restrict results to one doc type (`lecture` \| `quiz` \| `notes` \| `past_paper` \| `handout_image`) |
 
 Additive mode (v1): `mode: "autocomplete"` — `query_text` is a prefix (3+
 characters); the response's `suggestions` array holds up to `k` vocabulary
@@ -148,7 +149,22 @@ edges on top — the file is where manual prerequisite knowledge lives.
 
 Unknown optional fields are ignored by older Engines (forward-tolerant readers).
 
-### A.6 Registry payload shape
+### A.6 Quiz metadata file payload (v1)
+
+Header line per A.1, then one JSON document collecting the course's
+assessments (idempotent per `assessment_id` — re-adding replaces):
+
+```json
+{"assessments": [{"assessment_id": "DEMO:quiz_02_keys.txt", "course_id": "DEMO",
+  "type": "quiz", "date": "2026-07-01", "marks_obtained": 7.5, "marks_total": 10,
+  "source_file": "quiz_02_keys.txt", "question_chunk_ids": ["…"], "topic_scores": {}}]}
+```
+
+`question_chunk_ids` reference chunks in the chunk file (`doc_type: quiz` or
+`past_paper`), which stay searchable like any other chunk. `topic_scores` is
+filled once the classifier tags questions (weakness tracking, P1).
+
+### A.7 Registry payload shape
 
 ```json
 {"courses": {"<course_id>": {"semester": "...", "index_paths": {"chunks": "...", "embeddings": "...", "tfidf_vocab": "..."},
