@@ -75,6 +75,26 @@ def cmd_query(args) -> int:
     return 0
 
 
+def cmd_evaluate(args) -> int:
+    from .evaluation import EvaluationError, evaluate, format_report
+
+    embedder = None
+    if args.dev_hash_embedder:
+        from .features import HashEmbedder
+        print("WARNING: dev/test hash embedder — meaningless vectors",
+              file=sys.stderr)
+        embedder = HashEmbedder()
+    try:
+        report = evaluate(modes=tuple(args.modes), eval_dir=args.eval_dir,
+                          data_dir=args.data_dir, engine_path=args.engine,
+                          embedder=embedder, k=args.k)
+    except EvaluationError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(format_report(report))
+    return 0
+
+
 def cmd_add_quiz(args) -> int:
     from .quizzes import add_quiz
 
@@ -155,6 +175,18 @@ def main(argv=None) -> int:
     p_query.add_argument("--dev-hash-embedder", action="store_true",
                          help="TEST ONLY: model-free deterministic embedder")
     p_query.set_defaults(func=cmd_query)
+
+    p_eval = sub.add_parser("evaluate",
+                            help="run the standing evaluation set through the Engine")
+    p_eval.add_argument("--modes", nargs="+", default=["keyword", "semantic", "hybrid"],
+                        choices=["keyword", "semantic", "hybrid"])
+    p_eval.add_argument("--eval-dir", default="evaluation")
+    p_eval.add_argument("--data-dir", default="data")
+    p_eval.add_argument("--engine", default="engine/build/madad_engine.exe")
+    p_eval.add_argument("-k", type=int, default=5)
+    p_eval.add_argument("--dev-hash-embedder", action="store_true",
+                        help="TEST ONLY: model-free deterministic embedder")
+    p_eval.set_defaults(func=cmd_evaluate)
 
     p_addq = sub.add_parser("add-quiz",
                             help="record an assessment's marks and metadata")
