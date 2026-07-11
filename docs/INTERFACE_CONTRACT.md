@@ -127,9 +127,28 @@ characters); the response's `suggestions` array holds up to `k` vocabulary
 terms. Additive response field (v1): zero-result keyword/hybrid searches may
 include `suggestions` (nearby vocabulary terms for the unmatched query terms).
 
+Graph mode (v1): optional `from` and `to` fields select the operation —
+neither → graph summary (topics with neighbors); `from` only → BFS expansion
+of related topics (depth-limited by `k`); both → Dijkstra learning path.
+Path cost of an edge is `1 / weight` (strongly related topics are "closer").
+
+### A.5 Concept graph file payload (v1)
+
+Header line per A.1, then one JSON document:
+
+```json
+{"nodes": ["normalization", "keys"],
+ "edges": [{"a": "keys", "b": "normalization", "weight": 2.0, "provenance": "manual"}]}
+```
+
+Edges are **undirected** in v1; `provenance` is `co-occurrence | manual`. The
+Engine also derives co-occurrence edges directly from chunk `topic_tags`
+(weight = number of chunks where both topics appear) and merges this file's
+edges on top — the file is where manual prerequisite knowledge lives.
+
 Unknown optional fields are ignored by older Engines (forward-tolerant readers).
 
-### A.5 Registry payload shape
+### A.6 Registry payload shape
 
 ```json
 {"courses": {"<course_id>": {"semester": "...", "index_paths": {"chunks": "...", "embeddings": "...", "tfidf_vocab": "..."},
