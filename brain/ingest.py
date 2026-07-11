@@ -41,11 +41,20 @@ class IngestReport:
     chunk_count: int = 0
     low_confidence_chunks: int = 0
     embedding_dimension: int = 0
+    ignored_dirs: dict = field(default_factory=dict)
 
     def summary_lines(self) -> list:
         lines = [f"Course {self.course_id}: {self.chunk_count} chunks "
                  f"from {sum(1 for f in self.files if f.status in ('parsed', 'ocr'))} files"]
+        # Parse failures and empties stay by name (silence is a bug);
+        # unsupported types are aggregated by extension to keep the report
+        # readable when code projects live beside lecture folders.
+        unsupported: dict = {}
         for f in self.files:
+            if f.status == "unsupported":
+                ext = os.path.splitext(f.path)[1].lower() or "(none)"
+                unsupported[ext] = unsupported.get(ext, 0) + 1
+                continue
             tag = f.status.upper()
             extra = ""
             if f.status == "ocr":
@@ -53,6 +62,12 @@ class IngestReport:
             if f.detail:
                 extra += f" — {f.detail}"
             lines.append(f"  [{tag}] {f.path}{extra}")
+        if unsupported:
+            counts = ", ".join(f"{ext}: {n}" for ext, n in sorted(unsupported.items()))
+            lines.append(f"  [UNSUPPORTED] {sum(unsupported.values())} file(s) "
+                         f"with no parser ({counts})")
+        for path, count in sorted(self.ignored_dirs.items()):
+            lines.append(f"  [SKIPPED] {path} ({count} files; ignored directory)")
         if self.low_confidence_chunks:
             lines.append(
                 f"  WARNING: {self.low_confidence_chunks} low-confidence OCR chunk(s) "
@@ -74,13 +89,26 @@ def _infer_doc_type(rel_path: str, default: str) -> str:
     return default
 
 
-def discover_files(folder: str) -> list:
-    """All files under folder, as sorted relative paths (stable chunk order)."""
+# Never course material; walking them wastes minutes on code projects that
+# live next to lecture folders. Their skip is reported, never silent.
+IGNORED_DIRS = {"node_modules", ".git", "__pycache__", ".venv", "venv",
+                "dist", "build", ".next", "target"}
+
+
+def discover_files(folder: str) -> tuple[list, dict]:
+    """(sorted relative paths, {ignored_dir_relpath: file_count}) under folder."""
     found = []
-    for root, _dirs, names in os.walk(folder):
+    ignored: dict = {}
+    for root, dirs, names in os.walk(folder):
+        skip = [d for d in dirs if d.lower() in IGNORED_DIRS]
+        for d in skip:
+            full = os.path.join(root, d)
+            count = sum(len(fs) for _, _, fs in os.walk(full))
+            ignored[os.path.relpath(full, folder)] = count
+            dirs.remove(d)
         for name in names:
             found.append(os.path.relpath(os.path.join(root, name), folder))
-    return sorted(found)
+    return sorted(found), ignored
 
 
 def ingest_folder(folder: str, course_id: str, semester: str, data_dir: str,
@@ -91,7 +119,8 @@ def ingest_folder(folder: str, course_id: str, semester: str, data_dir: str,
     report = IngestReport(course_id=course_id)
     chunks = []
 
-    for rel in discover_files(folder):
+    files, report.ignored_dirs = discover_files(folder)
+    for rel in files:
         full = os.path.join(folder, rel)
         if not parsers.supported(full):
             report.files.append(FileStatus(rel, "unsupported",
