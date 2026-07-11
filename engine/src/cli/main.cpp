@@ -19,6 +19,7 @@
 #include <string>
 
 #include "../core/list.hpp"
+#include "../graph/concept_graph.hpp"
 #include "../io/course_cache.hpp"
 #include "../io/loaders.hpp"
 #include "../retrieval/hybrid.hpp"
@@ -78,8 +79,10 @@ struct LoadedCourse {
     madad::KdTree kdtree;
     madad::Lsh lsh;
     madad::Vocabulary vocab;
+    madad::ConceptGraph graph;
     bool ready = false;
     bool from_cache = false;   // last load came from the serialized index
+    bool has_manual_graph = false;
     std::string cache_note;    // why the cache was not used (empty if it was)
 
     void load(const Options& opt, const std::string& course,
@@ -106,10 +109,10 @@ struct LoadedCourse {
         uint32_t source = madad::source_checksum(found->chunks_path,
                                                  found->embeddings_path);
         size_t slash = found->chunks_path.find_last_of("/\\");
-        std::string cache_path =
-            (slash == std::string::npos ? std::string()
-                                        : found->chunks_path.substr(0, slash + 1)) +
-            "engine_index.bin";
+        std::string course_dir = slash == std::string::npos
+                                     ? std::string()
+                                     : found->chunks_path.substr(0, slash + 1);
+        std::string cache_path = course_dir + "engine_index.bin";
 
         from_cache = false;
         cache_note.clear();
@@ -131,6 +134,10 @@ struct LoadedCourse {
                                      lsh, source);
         }
         vocab.build(keyword);
+        // Rebuilt every load (cheap tag scan): co-occurrence from chunk tags
+        // plus manual prerequisite edges when the course ships them.
+        graph.build_from_chunks(index.chunks);
+        has_manual_graph = graph.merge_graph_file(course_dir + "concept_graph.json");
         ready = true;
     }
 
@@ -213,6 +220,8 @@ int run_json_mode(const Options& opt) {
 
     // Optional fields (contract A.4).
     std::string ann = req->getString("ann", "kdtree");
+    std::string graph_from = req->getString("from");
+    std::string graph_to = req->getString("to");
     bool include_flagged = false;
     if (const JsonValue* f = req->get("include_flagged"))
         include_flagged = f->asBool();
@@ -276,9 +285,52 @@ int run_json_mode(const Options& opt) {
         loaded.load(opt, course);
 
         if (mode == "graph") {
-            emit_json_error("not_implemented",
-                            "graph mode arrives with the concept-graph module");
-            return 1;
+            QueryTimer timer;
+            std::string out = "{\"ok\":true,\"mode\":\"graph\"";
+            try {
+                if (!graph_from.empty() && !graph_to.empty()) {
+                    madad::LearningPath path =
+                        loaded.graph.dijkstra(graph_from, graph_to);
+                    char cost[32];
+                    std::snprintf(cost, sizeof(cost), "%.4f", path.cost);
+                    out += ",\"path\":[";
+                    for (size_t i = 0; i < path.topics.size(); ++i) {
+                        if (i) out += ",";
+                        out += "\"" + madad::json_escape(path.topics[i]) + "\"";
+                    }
+                    out += "],\"cost\":";
+                    out += path.topics.empty() ? "null" : cost;
+                } else if (!graph_from.empty()) {
+                    Vec<madad::BfsVisit> visits = loaded.graph.bfs(
+                        graph_from, k > 0 ? static_cast<uint32_t>(k) : 2);
+                    out += ",\"related\":[";
+                    for (size_t i = 0; i < visits.size(); ++i) {
+                        if (i) out += ",";
+                        out += "{\"topic\":\"" + madad::json_escape(visits[i].topic) +
+                               "\",\"depth\":" + std::to_string(visits[i].depth) + "}";
+                    }
+                    out += "]";
+                } else {
+                    out += ",\"topic_count\":" +
+                           std::to_string(loaded.graph.topic_count()) +
+                           ",\"edge_count\":" +
+                           std::to_string(loaded.graph.edge_count()) + ",\"topics\":[";
+                    const Vec<std::string>& topics = loaded.graph.topics();
+                    for (size_t i = 0; i < topics.size(); ++i) {
+                        if (i) out += ",";
+                        out += "\"" + madad::json_escape(topics[i]) + "\"";
+                    }
+                    out += "]";
+                }
+            } catch (const EngineError& e) {
+                emit_json_error("bad_request", e.what());
+                return 1;
+            }
+            out += "}";
+            log_query(opt, mode, course, timer.elapsed_ms(), 0,
+                      graph_from + (graph_to.empty() ? "" : " -> " + graph_to));
+            std::cout << out << std::endl;
+            return 0;
         }
         if (mode == "autocomplete") {
             QueryTimer timer;
@@ -377,6 +429,9 @@ void print_help() {
         "  mode <m>           keyword | semantic | hybrid | graph\n"
         "  k <n>              number of results\n"
         "  suggest <prefix>   autocomplete a 3+ character prefix\n"
+        "  topics             list the course's concept-graph topics\n"
+        "  graph [topic]      graph summary, or a topic's neighbors\n"
+        "  path <from> <to>   Dijkstra learning path between two topics\n"
         "  history            recent queries (newest last)\n"
         "  <query text>       run a query in the current mode\n"
         "  help               this text\n"
@@ -476,6 +531,64 @@ int run_interactive(const Options& opt) {
                 for (size_t i = 0; i < sugg.size(); ++i)
                     std::cout << "  " << sugg[i].term << " (" << sugg[i].count << ")\n";
             }
+        } else if (line == "topics" || line == "graph" ||
+                   line.compare(0, 6, "graph ") == 0 ||
+                   line.compare(0, 5, "path ") == 0) {
+            if (!loaded.ready) {
+                std::cout << "no course loaded — 'use <course>' first\n";
+            } else if (loaded.graph.topic_count() == 0) {
+                std::cout << "no topics yet — tags arrive with the Brain's "
+                          << "classifier, or add concept_graph.json manually\n";
+            } else if (line == "topics") {
+                const Vec<std::string>& topics = loaded.graph.topics();
+                for (size_t i = 0; i < topics.size(); ++i)
+                    std::cout << "  " << topics[i] << " ("
+                              << loaded.graph.neighbors(topics[i]).size()
+                              << " neighbors)\n";
+            } else if (line == "graph") {
+                std::cout << loaded.graph.topic_count() << " topics, "
+                          << loaded.graph.edge_count() << " edges"
+                          << (loaded.has_manual_graph ? " (includes manual edges)"
+                                                      : "")
+                          << "\n";
+            } else if (line.compare(0, 6, "graph ") == 0) {
+                std::string topic = line.substr(6);
+                try {
+                    const Vec<madad::GraphEdge>& out = loaded.graph.neighbors(topic);
+                    if (out.empty()) std::cout << topic << " has no neighbors\n";
+                    for (size_t i = 0; i < out.size(); ++i)
+                        std::cout << "  " << topic << " -- "
+                                  << loaded.graph.topics()[out[i].to]
+                                  << " (weight " << out[i].weight << ", "
+                                  << (out[i].provenance ==
+                                              madad::EdgeProvenance::Manual
+                                          ? "manual" : "co-occurrence")
+                                  << ")\n";
+                } catch (const EngineError& e) {
+                    std::cout << "error: " << e.what() << "\n";
+                }
+            } else {  // path <from> <to>
+                std::string rest = line.substr(5);
+                size_t space = rest.rfind(' ');
+                if (space == std::string::npos) {
+                    std::cout << "usage: path <from> <to>\n";
+                } else {
+                    try {
+                        madad::LearningPath path = loaded.graph.dijkstra(
+                            rest.substr(0, space), rest.substr(space + 1));
+                        if (path.topics.empty()) {
+                            std::cout << "no path — the topics are not connected\n";
+                        } else {
+                            std::cout << "  ";
+                            for (size_t i = 0; i < path.topics.size(); ++i)
+                                std::cout << (i ? " -> " : "") << path.topics[i];
+                            std::cout << " (cost " << path.cost << ")\n";
+                        }
+                    } catch (const EngineError& e) {
+                        std::cout << "error: " << e.what() << "\n";
+                    }
+                }
+            }
         } else if (line == "history") {
             if (history.empty()) std::cout << "no queries yet\n";
             size_t i = 1;
@@ -491,7 +604,8 @@ int run_interactive(const Options& opt) {
                           << "(e.g. `python -m brain query \"...\" --course "
                           << course_id << " --mode " << mode << "`)\n";
             } else if (mode == "graph") {
-                std::cout << "graph mode arrives with the concept-graph module\n";
+                std::cout << "use the graph commands directly: 'topics', "
+                          << "'graph [topic]', 'path <from> <to>'\n";
             } else {
                 history.push_back(line);
                 if (history.size() > kHistoryCap) history.pop_front();
