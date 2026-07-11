@@ -1,0 +1,7 @@
+{
+  "question": "how does proof by mathematical induction work",
+  "course": "DiscreteMath",
+  "expected_chunk_ids": ["a8f0028a86d3d8bc"],
+  "expected_document": "13 October - 19 October\\DM Lecture 17\\DM Lecture 6-2(CS15).pptx",
+  "expected_topic": "proofs"
+}

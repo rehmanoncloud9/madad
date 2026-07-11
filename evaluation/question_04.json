@@ -1,0 +1,7 @@
+{
+  "question": "is it a good idea to call methods from a constructor",
+  "course": "OOP",
+  "expected_chunk_ids": ["825c4e50cddfbcdd"],
+  "expected_document": "(How to Program) Paul Deitel, Harvey Deitel-Java How to Program, Early Objects-Pearson Education (2015) copy.pdf",
+  "expected_topic": "classes"
+}

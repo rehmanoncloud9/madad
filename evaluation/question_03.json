@@ -1,0 +1,7 @@
+{
+  "question": "can an abstract class be instantiated directly in java",
+  "course": "OOP",
+  "expected_chunk_ids": ["1de3fa788f196ce8"],
+  "expected_document": "Assignments\\OOP_Assignment1_Java_Sol.docx",
+  "expected_topic": "inheritance"
+}

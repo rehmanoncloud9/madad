@@ -1,0 +1,7 @@
+{
+  "question": "which chapter covers karnaugh maps and gate level minimization",
+  "course": "DLD",
+  "expected_chunk_ids": ["c4360d014a52c142"],
+  "expected_document": "Lectures\\16 February - 22 February\\Chapter-3\\Chapter-3.pdf",
+  "expected_topic": "logic-minimization"
+}
