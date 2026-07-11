@@ -4,6 +4,7 @@
 
 #include "../core/heap.hpp"
 #include "../core/sort.hpp"
+#include "../io/binio.hpp"
 #include "tokenizer.hpp"
 
 namespace madad {
@@ -59,6 +60,7 @@ Vec<ScoredDoc> top_k(const Vec<ScoredDoc>& scored, size_t k) {
 
 void InvertedIndex::build(const Vec<ChunkRecord>& chunks) {
     ndocs_ = static_cast<uint32_t>(chunks.size());
+    postings_.clear();  // a reused index must not merge courses
     doc_len_.clear();
     flagged_.clear();
 
@@ -80,6 +82,54 @@ void InvertedIndex::build(const Vec<ChunkRecord>& chunks) {
         }
     }
     avg_doc_len_ = ndocs_ ? static_cast<double>(total_len) / ndocs_ : 0.0;
+}
+
+void InvertedIndex::serialize(BinWriter& out) const {
+    out.u32(ndocs_);
+    out.f64(avg_doc_len_);
+    for (uint32_t i = 0; i < ndocs_; ++i) {
+        out.u32(doc_len_[i]);
+        out.u8(flagged_[i] ? 1 : 0);
+    }
+    out.u32(static_cast<uint32_t>(postings_.size()));
+    postings_.for_each([&](const std::string& term, const Vec<Posting>& list) {
+        out.str(term);
+        out.u32(static_cast<uint32_t>(list.size()));
+        for (size_t p = 0; p < list.size(); ++p) {
+            out.u32(list[p].doc);
+            out.u32(list[p].tf);
+        }
+    });
+}
+
+void InvertedIndex::deserialize(BinReader& in) {
+    ndocs_ = in.u32();
+    avg_doc_len_ = in.f64();
+    postings_.clear();
+    doc_len_.clear();
+    flagged_.clear();
+    for (uint32_t i = 0; i < ndocs_; ++i) {
+        doc_len_.push_back(in.u32());
+        flagged_.push_back(in.u8() != 0);
+    }
+    uint32_t terms = in.u32();
+    for (uint32_t t = 0; t < terms; ++t) {
+        std::string term = in.str();
+        uint32_t count = in.u32();
+        Vec<Posting>& list = postings_.get_or_insert(term);
+        list.clear();
+        list.reserve(count);
+        for (uint32_t p = 0; p < count; ++p) {
+            Posting post;
+            post.doc = in.u32();
+            post.tf = in.u32();
+            if (post.doc >= ndocs_)
+                throw EngineError("serialized posting references doc " +
+                                  std::to_string(post.doc) + " of " +
+                                  std::to_string(ndocs_) + " — index corrupt");
+            list.push_back(post);
+        }
+    }
 }
 
 Vec<ScoredDoc> InvertedIndex::search(const std::string& query, size_t k,

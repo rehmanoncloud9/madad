@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "../core/heap.hpp"
+#include "../io/binio.hpp"
 
 namespace madad {
 
@@ -92,6 +93,48 @@ int32_t KdTree::build_range(uint32_t lo, uint32_t hi) {
     nodes_[id].left = left;
     nodes_[id].right = right;
     return id;
+}
+
+void KdTree::serialize(BinWriter& out) const {
+    out.u32(static_cast<uint32_t>(root_));
+    out.u32(static_cast<uint32_t>(nodes_.size()));
+    for (size_t i = 0; i < nodes_.size(); ++i) {
+        const Node& n = nodes_[i];
+        out.u32(static_cast<uint32_t>(n.left));
+        out.u32(static_cast<uint32_t>(n.right));
+        out.u32(n.axis);
+        out.f32(n.split);
+        out.u32(n.first);
+        out.u32(n.count);
+    }
+    out.u32(static_cast<uint32_t>(order_.size()));
+    for (size_t i = 0; i < order_.size(); ++i) out.u32(order_[i]);
+}
+
+void KdTree::deserialize(BinReader& in, const NormalizedVectors& vectors) {
+    vectors_ = &vectors;
+    root_ = static_cast<int32_t>(in.u32());
+    uint32_t node_count = in.u32();
+    nodes_.clear();
+    nodes_.reserve(node_count);
+    for (uint32_t i = 0; i < node_count; ++i) {
+        Node n;
+        n.left = static_cast<int32_t>(in.u32());
+        n.right = static_cast<int32_t>(in.u32());
+        n.axis = in.u32();
+        n.split = in.f32();
+        n.first = in.u32();
+        n.count = in.u32();
+        nodes_.push_back(n);
+    }
+    uint32_t order_count = in.u32();
+    if (order_count != vectors.count)
+        throw EngineError("serialized KD-tree covers " + std::to_string(order_count) +
+                          " points but the embedding matrix has " +
+                          std::to_string(vectors.count) + " — index corrupt");
+    order_.clear();
+    order_.reserve(order_count);
+    for (uint32_t i = 0; i < order_count; ++i) order_.push_back(in.u32());
 }
 
 Vec<ScoredDoc> KdTree::search(const float* unit_query, size_t k) const {

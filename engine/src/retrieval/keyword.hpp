@@ -21,6 +21,9 @@
 
 namespace madad {
 
+class BinWriter;
+class BinReader;
+
 struct ScoredDoc {
     uint32_t chunk_index = 0;  // row in the chunk file / embedding matrix
     double score = 0.0;
@@ -42,6 +45,11 @@ public:
 
     size_t vocabulary_size() const { return postings_.size(); }
     size_t indexed_docs() const { return ndocs_; }
+
+    // Custom binary persistence (R8): a deserialized index must answer
+    // queries identically to the one that was serialized.
+    void serialize(BinWriter& out) const;
+    void deserialize(BinReader& in);
 
     // Visit every indexed term: fn(term, document_frequency, total_tf).
     // The vocabulary structures (trie, AVL, suggestions) build from this.

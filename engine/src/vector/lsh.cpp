@@ -1,5 +1,7 @@
 #include "lsh.hpp"
 
+#include "../io/binio.hpp"
+
 namespace madad {
 
 namespace {
@@ -40,18 +42,57 @@ std::string Lsh::signature(uint32_t table, const float* v) const {
     return std::string(key, 5);
 }
 
-void Lsh::build(const NormalizedVectors& vectors) {
-    vectors_ = &vectors;
-    uint32_t dim = vectors.dimension;
-
+void Lsh::regenerate_hyperplanes(uint32_t dim) {
     Rng rng(seed_);
     hyperplanes_.resize(static_cast<size_t>(tables_) * bits_ * dim);
     for (size_t i = 0; i < hyperplanes_.size(); ++i)
         hyperplanes_[i] = rng.symmetric();
+}
 
+void Lsh::build(const NormalizedVectors& vectors) {
+    vectors_ = &vectors;
+    regenerate_hyperplanes(vectors.dimension);
+    buckets_.clear();  // a reused structure must not merge courses
     for (uint32_t i = 0; i < vectors.count; ++i)
         for (uint32_t t = 0; t < tables_; ++t)
             buckets_.get_or_insert(signature(t, vectors.row(i))).push_back(i);
+}
+
+void Lsh::serialize(BinWriter& out) const {
+    out.u32(tables_);
+    out.u32(bits_);
+    out.u64(seed_);
+    out.u32(static_cast<uint32_t>(buckets_.size()));
+    buckets_.for_each([&](const std::string& key, const Vec<uint32_t>& docs) {
+        out.str(key);
+        out.u32(static_cast<uint32_t>(docs.size()));
+        for (size_t i = 0; i < docs.size(); ++i) out.u32(docs[i]);
+    });
+}
+
+void Lsh::deserialize(BinReader& in, const NormalizedVectors& vectors) {
+    vectors_ = &vectors;
+    buckets_.clear();
+    tables_ = in.u32();
+    bits_ = in.u32();
+    seed_ = in.u64();
+    regenerate_hyperplanes(vectors.dimension);
+    uint32_t bucket_count = in.u32();
+    for (uint32_t b = 0; b < bucket_count; ++b) {
+        std::string key = in.str();
+        uint32_t docs = in.u32();
+        Vec<uint32_t>& list = buckets_.get_or_insert(key);
+        list.clear();
+        list.reserve(docs);
+        for (uint32_t i = 0; i < docs; ++i) {
+            uint32_t doc = in.u32();
+            if (doc >= vectors.count)
+                throw EngineError("serialized LSH bucket references doc " +
+                                  std::to_string(doc) + " of " +
+                                  std::to_string(vectors.count) + " — index corrupt");
+            list.push_back(doc);
+        }
+    }
 }
 
 Vec<ScoredDoc> Lsh::search(const float* unit_query, size_t k) const {

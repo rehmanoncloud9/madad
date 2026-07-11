@@ -14,6 +14,9 @@
 
 namespace madad {
 
+class BinWriter;
+class BinReader;
+
 class Lsh {
 public:
     // tables × bits are the recall/speed dials the comparison study turns.
@@ -28,8 +31,14 @@ public:
     // Candidates exact-scored by the last search (the study's cost metric).
     size_t last_candidates() const { return last_candidates_; }
 
+    // Custom binary persistence (R8): stores params + buckets; hyperplanes
+    // regenerate deterministically from the seed. Rebinds to `vectors`.
+    void serialize(BinWriter& out) const;
+    void deserialize(BinReader& in, const NormalizedVectors& vectors);
+
 private:
     std::string signature(uint32_t table, const float* v) const;
+    void regenerate_hyperplanes(uint32_t dim);
 
     uint32_t tables_;
     uint32_t bits_;
