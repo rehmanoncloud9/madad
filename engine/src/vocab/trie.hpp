@@ -25,6 +25,12 @@ public:
     Trie(const Trie&) = delete;
     Trie& operator=(const Trie&) = delete;
 
+    void clear() {
+        delete root_;
+        root_ = new Node();
+        node_count_ = 1;
+    }
+
     void insert(const std::string& term, uint32_t count);
 
     // Up to `max_results` completions of `prefix`, highest frequency first.
