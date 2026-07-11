@@ -11,7 +11,7 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [ ] Get both instructors' approval for one system with two separated deliverables; record the fallback plan for each half if refused
 - [ ] Confirm STL policy with the DSA instructor (assumption: structures from scratch, STL for strings/I-O only) and record the ruling in ENGINEERING_RULES.md
 - [ ] Freeze the interface contract (review INTERFACE_CONTRACT.md against the PRD, resolve any ambiguity now)
-- [ ] Collect one course's real materials as the development corpus
+- [x] Collect one course's real materials as the development corpus — exceeded: 11 real courses ingested from D:\Study Material (39,151 chunks; DSA folder had no documents)
 - [ ] Write the labeling plan for the topic dataset (which 2 courses, target ≥300 items)
 
 ## Phase 1 — Brain Ingestion v1
@@ -79,9 +79,9 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 ## Phase 4 — AI Centerpiece (Brain, parallel track)
 
 **Evaluation foundation**
-- [ ] Create the standing evaluation dataset: 50 `question_NN.json` files with question text, expected chunks, document, topic
-- [ ] Implement from-scratch recall@K and MRR; evaluation script drives the real Engine via the query protocol
-- [ ] One-command evaluation run with per-topic breakdown; wire it up as the weekly integration test
+- [ ] Create the standing evaluation dataset: 50 `question_NN.json` files with question text, expected chunks, document, topic — 10 starter questions authored from the real corpus; 40 to go (extend as you study)
+- [x] Implement from-scratch recall@K and MRR; evaluation script drives the real Engine via the query protocol
+- [x] One-command evaluation run with per-topic breakdown; wire it up as the weekly integration test — `python -m brain evaluate`
 - [ ] Hand-label the topic seed set (≥300 items across 2 courses; background task, start early)
 
 **Classifiers**
