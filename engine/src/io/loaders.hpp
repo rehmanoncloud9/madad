@@ -18,6 +18,7 @@ namespace madad {
 const int kChunksVersion = 1;
 const int kEmbeddingsVersion = 1;
 const int kRegistryVersion = 1;
+const int kQuizVersion = 1;
 
 // OCR chunks below this confidence are flagged and excluded from ranking by
 // default (contract §1). Must agree with the Brain's threshold.
@@ -91,9 +92,24 @@ std::string read_json_family_payload(const std::string& path, int max_version);
 uint32_t peek_json_family_checksum(const std::string& path);
 uint32_t peek_embedding_checksum(const std::string& path);
 
+// One recorded assessment (contract §4 / A.6). Question chunks live in the
+// chunk file and are searchable like any other chunk.
+struct Assessment {
+    std::string assessment_id;
+    std::string type;   // quiz | midterm | final | past_paper | assignment
+    std::string date;
+    double marks_obtained = 0;
+    double marks_total = 0;
+    std::string source_file;
+    Vec<std::string> question_chunk_ids;
+};
+
 Vec<ChunkRecord> load_chunks(const std::string& path);
 EmbeddingMatrix load_embeddings(const std::string& path);
 Vec<CourseEntry> load_registry(const std::string& registry_path);
+
+// Missing file → empty list (no assessments yet); corrupt file → EngineError.
+Vec<Assessment> load_quizzes(const std::string& path);
 
 // Load one course by ID, enforcing the row-alignment invariant
 // (embedding count == chunk count, contract §2).

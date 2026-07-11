@@ -248,6 +248,52 @@ Vec<CourseEntry> load_registry(const std::string& registry_path) {
     return entries;
 }
 
+Vec<Assessment> load_quizzes(const std::string& path) {
+    Vec<Assessment> assessments;
+    std::string payload;
+    try {
+        payload = read_json_family_payload(path, kQuizVersion);
+    } catch (const EngineError& e) {
+        if (std::string(e.what()).find("not found") != std::string::npos)
+            return assessments;  // no quizzes recorded yet
+        throw;
+    }
+    std::string error;
+    JsonValue* doc = json_parse(payload, error);
+    if (!doc)
+        throw EngineError(path + ": unreadable quiz payload: " + error);
+    const JsonValue* list = doc->get("assessments");
+    if (!list || list->type() != JsonValue::Array) {
+        delete doc;
+        throw EngineError(path + ": quiz payload has no 'assessments' list");
+    }
+    for (size_t i = 0; i < list->items().size(); ++i) {
+        const JsonValue* a = list->items()[i];
+        Assessment out;
+        out.assessment_id = a->getString("assessment_id");
+        out.type = a->getString("type");
+        out.date = a->getString("date");
+        out.marks_obtained = a->getNumber("marks_obtained");
+        out.marks_total = a->getNumber("marks_total");
+        out.source_file = a->getString("source_file");
+        const JsonValue* ids = a->get("question_chunk_ids");
+        if (ids && ids->type() == JsonValue::Array)
+            for (size_t q = 0; q < ids->items().size(); ++q)
+                if (ids->items()[q]->type() == JsonValue::String)
+                    out.question_chunk_ids.push_back(ids->items()[q]->asString());
+        if (out.assessment_id.empty()) {
+            delete doc;
+            char msg[64];
+            std::snprintf(msg, sizeof(msg), ": assessment %lu has no assessment_id",
+                          static_cast<unsigned long>(i));
+            throw EngineError(path + msg);
+        }
+        assessments.push_back(std::move(out));
+    }
+    delete doc;
+    return assessments;
+}
+
 CourseIndex load_course(const std::string& registry_path, const std::string& course_id) {
     Vec<CourseEntry> entries = load_registry(registry_path);
     const CourseEntry* found = nullptr;
