@@ -13,10 +13,19 @@
 
 namespace madad {
 
+class BinWriter;
+class BinReader;
+
 class KdTree {
 public:
     // Build over vectors that must outlive the tree.
     void build(const NormalizedVectors& vectors);
+
+    // Custom binary persistence (R8). Deserialize rebinds to `vectors`,
+    // which must be the same data the tree was built over (the caller's
+    // source-checksum check guarantees that).
+    void serialize(BinWriter& out) const;
+    void deserialize(BinReader& in, const NormalizedVectors& vectors);
 
     // Exact top-k by cosine similarity for a unit-length query.
     Vec<ScoredDoc> search(const float* unit_query, size_t k) const;
