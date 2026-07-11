@@ -1,6 +1,7 @@
 #include "common.hpp"
 
 #include <cmath>
+#include <cstring>
 
 namespace madad {
 
@@ -8,7 +9,10 @@ void NormalizedVectors::build(const float* raw, uint32_t n, uint32_t dim) {
     count = n;
     dimension = dim;
     data.resize(static_cast<size_t>(n) * dim);
-    for (size_t i = 0; i < data.size(); ++i) data[i] = raw[i];
+    // One bulk copy — an element loop over a 50k×384 matrix costs real
+    // milliseconds inside the <1 s load budget.
+    if (n && dim)
+        std::memcpy(data.begin(), raw, static_cast<size_t>(n) * dim * sizeof(float));
     for (uint32_t r = 0; r < n; ++r)
         normalize(data.begin() + static_cast<size_t>(r) * dim, dim);
 }
