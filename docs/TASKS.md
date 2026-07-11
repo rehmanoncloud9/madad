@@ -82,15 +82,15 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [ ] Create the standing evaluation dataset: 50 `question_NN.json` files with question text, expected chunks, document, topic — 10 starter questions authored from the real corpus; 40 to go (extend as you study)
 - [x] Implement from-scratch recall@K and MRR; evaluation script drives the real Engine via the query protocol
 - [x] One-command evaluation run with per-topic breakdown; wire it up as the weekly integration test — `python -m brain evaluate`
-- [ ] Hand-label the topic seed set (≥300 items across 2 courses; background task, start early)
+- [x] Hand-label the topic seed set (≥300 items across 2 courses; background task, start early) — 384 items labeled (DBS 207 / OOP 177), versioned in labels/
 
 **Classifiers**
 - [x] Build the labeled-dataset loader with a held-out split (stratified per class; `python -m brain label` helper writes labels/&lt;course&gt;.jsonl)
-- [ ] Train Logistic Regression, SVM, and Random Forest topic classifiers on TF-IDF/embedding features — pipeline built and tested end-to-end on synthetic data (`python -m brain train`); real training awaits the hand-labeled seed set
+- [x] Train Logistic Regression, SVM, and Random Forest topic classifiers on TF-IDF/embedding features — per-course: DBS 90.5% (beats 85% stretch), OOP 80.6% (beats 75% target); SVM-on-embeddings beats the centroid baseline on OOP by 8 pts
 - [x] Implement the embedding-cosine-to-centroid baseline
 - [x] Implement from-scratch accuracy, precision, recall, F1, and confusion matrix; evaluate all models on the held-out split
-- [ ] Train the MLP (TF-IDF → topic); record loss/accuracy training curves per epoch — per-epoch curve recording implemented (partial_fit loop); real training awaits labels
-- [ ] Produce the full model-comparison table; select the production tagger (target ≥75% accuracy)
+- [x] Train the MLP (TF-IDF → topic); record loss/accuracy training curves per epoch — 90.5% on DBS; curves in reports/classifier_comparison.json
+- [x] Produce the full model-comparison table; select the production tagger (target ≥75% accuracy) — reports/classifier_comparison_{DBS,OOP}.md; production tagger: SVM on embeddings
 - [ ] Wire the production tagger into ingestion for auto-tagging; write `topics.json` with provenance
 - [ ] Support manual tag correction that survives re-tagging
 
