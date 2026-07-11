@@ -110,8 +110,10 @@ def train_mlp_with_curves(x_train, y_train, x_test, y_test, labels: list,
     if epochs is None:
         epochs = MLP_EPOCHS  # resolved at call time so tests can shrink it
 
+    n_train = x_train.shape[0] if hasattr(x_train, "shape") else len(x_train)
     mlp = MLPClassifier(hidden_layer_sizes=(128,), random_state=SPLIT_SEED,
-                        learning_rate_init=0.001, batch_size=32)
+                        learning_rate_init=0.001,
+                        batch_size=min(32, max(1, n_train)))
     curves = {"loss": [], "train_accuracy": [], "val_accuracy": []}
     classes = np.array(labels)
     for _ in range(epochs):
