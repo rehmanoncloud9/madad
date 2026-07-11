@@ -66,10 +66,10 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 **Persistence, graph, quizzes**
 - [x] Implement custom binary serialization for all index structures with version + checksum headers — per-course `engine_index.bin` (chunk table + inverted index + KD-tree + LSH), stale/corrupt caches fall back to rebuild
 - [x] Achieve <1 s index load at full-semester scale (20k–50k chunks) — measured 220 ms at 20k, 539 ms at 50k, ~33× over cold rebuild (`build\bench_load.exe`)
-- [ ] Build the concept graph: adjacency structures, co-occurrence edges from chunk topic tags, manual prerequisite edges with provenance
-- [ ] Implement BFS and DFS over the concept graph
-- [ ] Implement Dijkstra "learning path" between two topics
-- [ ] CLI graph view (text rendering of topics and paths)
+- [x] Build the concept graph: adjacency structures, co-occurrence edges from chunk topic tags, manual prerequisite edges with provenance
+- [x] Implement BFS and DFS over the concept graph (BFS frontier on the from-scratch queue)
+- [x] Implement Dijkstra "learning path" between two topics (edge cost 1/weight, min-heap priority queue)
+- [x] CLI graph view (text rendering of topics and paths) — `topics`, `graph [topic]`, `path <from> <to>`, plus JSON graph mode with from/to
 - [ ] Quiz ingestion with metadata (type, date, marks); quiz questions searchable and filterable by doc type
 - [ ] Complete the CLI: mode switch, ingest trigger, and strict JSON stdin/stdout mode per the query protocol
 - [x] Engine logs every query with latency and mode (usage counter included) — data/engine_query.log
