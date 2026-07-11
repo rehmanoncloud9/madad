@@ -89,6 +89,28 @@ class TestIngestEndToEnd(unittest.TestCase):
         self.assertEqual(courses["DBS"]["chunk_count"], len(chunks))
         self.assertEqual(courses["DBS"]["embedding_dimension"], 32)
 
+    def test_add_quiz_records_and_replaces(self):
+        from brain.interface_files import InterfaceFileError
+        from brain.quizzes import add_quiz, read_quizzes
+
+        self.ingest()
+        entry = add_quiz(self.data, "DBS", "quiz_one.txt", "quiz",
+                         "2026-07-01", 7, 10)
+        self.assertGreater(len(entry["question_chunk_ids"]), 0)
+
+        # Idempotent: re-recording the same assessment replaces, not appends.
+        add_quiz(self.data, "DBS", "quiz_one.txt", "quiz", "2026-07-01", 8, 10)
+        quizzes = read_quizzes(self.data, "DBS")
+        self.assertEqual(len(quizzes), 1)
+        self.assertEqual(quizzes[0]["marks_obtained"], 8)
+
+        # Unknown source file fails loud, naming the ingested quiz files.
+        with self.assertRaisesRegex(InterfaceFileError, "quiz_one.txt"):
+            add_quiz(self.data, "DBS", "missing.txt", "quiz", "2026-07-01", 5, 10)
+        # Nonsense marks are rejected.
+        with self.assertRaisesRegex(InterfaceFileError, "not sensible"):
+            add_quiz(self.data, "DBS", "quiz_one.txt", "quiz", "2026-07-01", 12, 10)
+
     def test_reingest_is_idempotent(self):
         first = self.ingest()
         second = self.ingest()

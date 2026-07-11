@@ -70,8 +70,8 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [x] Implement BFS and DFS over the concept graph (BFS frontier on the from-scratch queue)
 - [x] Implement Dijkstra "learning path" between two topics (edge cost 1/weight, min-heap priority queue)
 - [x] CLI graph view (text rendering of topics and paths) — `topics`, `graph [topic]`, `path <from> <to>`, plus JSON graph mode with from/to
-- [ ] Quiz ingestion with metadata (type, date, marks); quiz questions searchable and filterable by doc type
-- [ ] Complete the CLI: mode switch, ingest trigger, and strict JSON stdin/stdout mode per the query protocol
+- [x] Quiz ingestion with metadata (type, date, marks); quiz questions searchable and filterable by doc type — `python -m brain add-quiz` + Engine `quizzes`/`filter` commands and `doc_type` protocol field
+- [x] Complete the CLI: mode switch, ingest trigger, and strict JSON stdin/stdout mode per the query protocol — `ingest <folder> <course>` shells to the Brain and reloads
 - [x] Engine logs every query with latency and mode (usage counter included) — data/engine_query.log
 
 **→ Hard gate: all Engine P0 demo-ready.**
