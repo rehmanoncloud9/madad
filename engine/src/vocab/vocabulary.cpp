@@ -35,6 +35,7 @@ uint32_t levenshtein_capped(const std::string& a, const std::string& b,
 }
 
 void Vocabulary::build(const InvertedIndex& index) {
+    trie_.clear();  // a reused vocabulary must not merge courses
     terms_.clear();
     index.for_each_term([&](const std::string& term, uint32_t /*df*/,
                             uint32_t total_tf) {

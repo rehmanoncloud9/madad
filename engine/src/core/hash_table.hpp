@@ -49,6 +49,11 @@ public:
         return n->value.value;
     }
 
+    void clear() {
+        for (size_t b = 0; b < nbuckets_; ++b) buckets_[b].clear();
+        size_ = 0;
+    }
+
     bool erase(const std::string& key) {
         bool removed = chain(key).remove_first(
             [&](const Entry& x) { return x.key == key; });
