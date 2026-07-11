@@ -75,6 +75,45 @@ def cmd_query(args) -> int:
     return 0
 
 
+def cmd_label(args) -> int:
+    from .labeling import label_session
+
+    topics = args.topics.split(",") if args.topics else None
+    try:
+        count = label_session(args.course, data_dir=args.data_dir, topics=topics)
+    except (ValueError, InterfaceFileError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"\nlabeled {count} item(s) this session — thank you, future you")
+    return 0
+
+
+def cmd_train(args) -> int:
+    from .classification import ClassificationError, train_all
+
+    embedder = None
+    if args.dev_hash_embedder:
+        from .features import HashEmbedder
+        print("WARNING: dev/test hash embedder — meaningless vectors",
+              file=sys.stderr)
+        embedder = HashEmbedder()
+    try:
+        comparison = train_all(args.courses, embedder=embedder)
+    except ClassificationError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"trained on {comparison['train_size']} items, "
+          f"evaluated on {comparison['test_size']} "
+          f"({len(comparison['labels'])} topics)")
+    for name, m in sorted(comparison["models"].items(),
+                          key=lambda kv: -kv[1]["accuracy"]):
+        marker = "  <- best" if name == comparison["best_model"] else ""
+        print(f"  {name:24s} accuracy {m['accuracy']:.3f}  "
+              f"macro-F1 {m['macro_f1']:.3f}{marker}")
+    print("full report: reports/classifier_comparison.md")
+    return 0
+
+
 def cmd_evaluate(args) -> int:
     from .evaluation import EvaluationError, evaluate, format_report
 
@@ -175,6 +214,21 @@ def main(argv=None) -> int:
     p_query.add_argument("--dev-hash-embedder", action="store_true",
                          help="TEST ONLY: model-free deterministic embedder")
     p_query.set_defaults(func=cmd_query)
+
+    p_label = sub.add_parser("label",
+                             help="interactively hand-label chunks to topics")
+    p_label.add_argument("--course", required=True)
+    p_label.add_argument("--topics",
+                         help="comma-separated topic list (first session only)")
+    p_label.add_argument("--data-dir", default="data")
+    p_label.set_defaults(func=cmd_label)
+
+    p_train = sub.add_parser("train",
+                             help="train and compare all topic classifiers")
+    p_train.add_argument("--courses", nargs="+", required=True)
+    p_train.add_argument("--dev-hash-embedder", action="store_true",
+                         help="TEST ONLY: model-free deterministic embedder")
+    p_train.set_defaults(func=cmd_train)
 
     p_eval = sub.add_parser("evaluate",
                             help="run the standing evaluation set through the Engine")
