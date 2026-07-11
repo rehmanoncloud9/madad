@@ -24,6 +24,8 @@
 #include "../src/vector/common.hpp"
 #include "../src/vector/kdtree.hpp"
 #include "../src/vector/lsh.hpp"
+#include "../src/core/queue.hpp"
+#include "../src/graph/concept_graph.hpp"
 #include "../src/io/binio.hpp"
 #include "../src/io/course_cache.hpp"
 #include "../src/vocab/search_tree.hpp"
@@ -793,6 +795,125 @@ static void test_course_cache_file() {
                              keyword2, tree2, lsh2, why));
 }
 
+// --- Concept graph (Phase 3) ------------------------------------------------------
+
+static void add_tagged_chunk(Vec<ChunkRecord>& chunks, const char* id,
+                             const char* t1, const char* t2 = nullptr,
+                             const char* t3 = nullptr) {
+    ChunkRecord c;
+    c.chunk_id = id;
+    c.text = "text";
+    c.topic_tags.push_back(t1);
+    if (t2) c.topic_tags.push_back(t2);
+    if (t3) c.topic_tags.push_back(t3);
+    chunks.push_back(std::move(c));
+}
+
+static void test_queue() {
+    Queue<int> q;
+    CHECK(q.empty());
+    q.push(1);
+    q.push(2);
+    q.push(3);
+    CHECK(q.size() == 3 && q.front() == 1);
+    CHECK(q.pop() == 1 && q.pop() == 2 && q.pop() == 3);  // FIFO
+    CHECK(q.empty());
+}
+
+static void test_concept_graph_build_and_traversals() {
+    // keys–normalization co-occur twice; keys–indexing once;
+    // indexing–btrees once; "orphan" has no co-occurrences.
+    Vec<ChunkRecord> chunks;
+    add_tagged_chunk(chunks, "c1", "keys", "normalization");
+    add_tagged_chunk(chunks, "c2", "keys", "normalization", "indexing");
+    add_tagged_chunk(chunks, "c3", "indexing", "btrees");
+    add_tagged_chunk(chunks, "c4", "orphan");
+    ConceptGraph graph;
+    graph.build_from_chunks(chunks);
+
+    CHECK(graph.topic_count() == 5);
+    CHECK(graph.edge_count() == 4);  // keys-norm, keys-idx, norm-idx, idx-btrees
+    CHECK(graph.has_topic("orphan") && !graph.has_topic("nothere"));
+
+    // Co-occurrence weight = number of chunks sharing the pair.
+    const Vec<GraphEdge>& kn = graph.neighbors("keys");
+    double keys_norm_weight = 0;
+    for (size_t i = 0; i < kn.size(); ++i)
+        if (graph.topics()[kn[i].to] == "normalization")
+            keys_norm_weight = kn[i].weight;
+    CHECK(keys_norm_weight == 2.0);
+
+    // BFS depths from keys: norm/idx at 1, btrees at 2, orphan unreachable.
+    Vec<BfsVisit> visits = graph.bfs("keys", 3);
+    CHECK(visits.size() == 3);
+    uint32_t btrees_depth = 0;
+    bool saw_orphan = false;
+    for (size_t i = 0; i < visits.size(); ++i) {
+        if (visits[i].topic == "btrees") btrees_depth = visits[i].depth;
+        if (visits[i].topic == "orphan") saw_orphan = true;
+    }
+    CHECK(btrees_depth == 2 && !saw_orphan);
+    CHECK(graph.bfs("keys", 1).size() == 2);  // depth limit honored
+
+    // DFS reaches the same connected component.
+    CHECK(graph.dfs("keys").size() == 3);
+    CHECK(graph.dfs("orphan").size() == 0);
+
+    CHECK_THROWS_MSG(graph.bfs("nothere", 2), "unknown topic");
+}
+
+static void test_concept_graph_dijkstra_and_manual_edges() {
+    Vec<ChunkRecord> chunks;
+    // Chain: a—b (weight 1), b—c (weight 1); plus a—c via a weak direct
+    // edge from a single co-occurrence. Path a→c: direct cost 1.0 vs
+    // a-b-c cost 0.5+0.5 = 1.0 — tie; strengthen a—b to weight 4.
+    add_tagged_chunk(chunks, "c1", "a", "b");
+    add_tagged_chunk(chunks, "c2", "a", "b");
+    add_tagged_chunk(chunks, "c3", "a", "b");
+    add_tagged_chunk(chunks, "c4", "a", "b");
+    add_tagged_chunk(chunks, "c5", "b", "c");
+    add_tagged_chunk(chunks, "c6", "b", "c");
+    add_tagged_chunk(chunks, "c7", "b", "c");
+    add_tagged_chunk(chunks, "c8", "b", "c");
+    add_tagged_chunk(chunks, "c9", "a", "c");
+    ConceptGraph graph;
+    graph.build_from_chunks(chunks);
+
+    // Through b: 1/4 + 1/4 = 0.5 < direct 1/1 = 1.0.
+    LearningPath path = graph.dijkstra("a", "c");
+    CHECK(path.topics.size() == 3);
+    CHECK(path.topics[0] == "a" && path.topics[1] == "b" && path.topics[2] == "c");
+    CHECK(path.cost == 0.5);
+
+    // Unreachable topic → empty path, not an error.
+    add_tagged_chunk(chunks, "c10", "island");
+    graph.build_from_chunks(chunks);
+    CHECK(graph.dijkstra("a", "island").topics.size() == 0);
+
+    // Manual edges from the contract A.5 file connect the island.
+    std::string payload =
+        "{\"nodes\": [\"island\"], \"edges\": ["
+        "{\"a\": \"c\", \"b\": \"island\", \"weight\": 2.0, "
+        "\"provenance\": \"manual\"}]}";
+    std::string path_file = tmp_path("concept_graph.json");
+    write_bytes(path_file, json_family_file(payload, 1));
+    CHECK(graph.merge_graph_file(path_file));
+    LearningPath to_island = graph.dijkstra("a", "island");
+    CHECK(to_island.topics.size() == 4);  // a -> b -> c -> island
+    CHECK(to_island.topics[3] == "island");
+
+    const Vec<GraphEdge>& c_edges = graph.neighbors("island");
+    CHECK(c_edges.size() == 1 &&
+          c_edges[0].provenance == EdgeProvenance::Manual);
+
+    // Missing file: no manual edges, not an error. Corrupt file: loud.
+    CHECK(!graph.merge_graph_file(tmp_path("no_such_graph.json")));
+    write_bytes(tmp_path("bad_graph.json"),
+                json_family_file("{\"edges\": [{\"weight\": 1}]}", 1));
+    CHECK_THROWS_MSG(graph.merge_graph_file(tmp_path("bad_graph.json")),
+                     "missing 'a' or 'b'");
+}
+
 int main(int argc, char** argv) {
     g_tmp_dir = (argc > 1) ? argv[1] : ".";
     test_vec();
@@ -819,6 +940,9 @@ int main(int argc, char** argv) {
     test_binio_round_trip();
     test_structure_serialization_round_trip();
     test_course_cache_file();
+    test_queue();
+    test_concept_graph_build_and_traversals();
+    test_concept_graph_dijkstra_and_manual_edges();
     if (g_failures == 0) {
         std::printf("OK: %d checks passed\n", g_checks);
         return 0;
