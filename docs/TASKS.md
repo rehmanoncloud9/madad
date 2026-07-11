@@ -64,8 +64,8 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [x] Zero-result queries suggest nearby vocabulary terms (edit-distance ≤2, "did you mean" in both CLI modes)
 
 **Persistence, graph, quizzes**
-- [ ] Implement custom binary serialization for all index structures with version + checksum headers
-- [ ] Achieve <1 s index load at full-semester scale (20k–50k chunks)
+- [x] Implement custom binary serialization for all index structures with version + checksum headers — per-course `engine_index.bin` (chunk table + inverted index + KD-tree + LSH), stale/corrupt caches fall back to rebuild
+- [x] Achieve <1 s index load at full-semester scale (20k–50k chunks) — measured 220 ms at 20k, 539 ms at 50k, ~33× over cold rebuild (`build\bench_load.exe`)
 - [ ] Build the concept graph: adjacency structures, co-occurrence edges from chunk topic tags, manual prerequisite edges with provenance
 - [ ] Implement BFS and DFS over the concept graph
 - [ ] Implement Dijkstra "learning path" between two topics

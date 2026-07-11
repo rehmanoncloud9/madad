@@ -7,6 +7,7 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 
 #include "../src/core/crc32.hpp"
@@ -23,6 +24,8 @@
 #include "../src/vector/common.hpp"
 #include "../src/vector/kdtree.hpp"
 #include "../src/vector/lsh.hpp"
+#include "../src/io/binio.hpp"
+#include "../src/io/course_cache.hpp"
 #include "../src/vocab/search_tree.hpp"
 #include "../src/vocab/trie.hpp"
 #include "../src/vocab/vocabulary.hpp"
@@ -654,6 +657,142 @@ static void test_levenshtein_and_nearby() {
     CHECK(!sugg.empty() && sugg[0].term == "serializability");
 }
 
+// --- Serialization & course cache (Phase 3) ---------------------------------------
+
+static bool same_results(const Vec<ScoredDoc>& a, const Vec<ScoredDoc>& b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i) {
+        if (a[i].chunk_index != b[i].chunk_index) return false;
+        double diff = a[i].score - b[i].score;
+        if (diff > 1e-12 || diff < -1e-12) return false;
+    }
+    return true;
+}
+
+static void test_binio_round_trip() {
+    BinWriter w;
+    w.u8(7);
+    w.u32(0xDEADBEEFu);
+    w.u64(1234567890123456789ULL);
+    w.f32(3.25f);
+    w.f64(-2.5e10);
+    w.str("naïve café");  // UTF-8 bytes survive
+    w.str("");
+
+    BinReader r(w.buffer().data(), w.buffer().size(), "test");
+    CHECK(r.u8() == 7);
+    CHECK(r.u32() == 0xDEADBEEFu);
+    CHECK(r.u64() == 1234567890123456789ULL);
+    CHECK(r.f32() == 3.25f);
+    CHECK(r.f64() == -2.5e10);
+    CHECK(r.str() == "naïve café");
+    CHECK(r.str() == "" && r.done());
+
+    // Truncated reads fail loud, never read garbage.
+    BinReader short_reader(w.buffer().data(), 3, "test");
+    short_reader.u8();
+    CHECK_THROWS_MSG(short_reader.u32(), "truncated");
+}
+
+static void test_structure_serialization_round_trip() {
+    Vec<ChunkRecord> chunks = retrieval_corpus();
+    InvertedIndex index;
+    index.build(chunks);
+
+    TestRng rng;
+    Vec<float> pts = clustered_points(6, 16, 3, rng);
+    NormalizedVectors vectors;
+    vectors.build(pts.begin(), 6, 16);
+    KdTree tree;
+    tree.build(vectors);
+    Lsh lsh(6, 8);
+    lsh.build(vectors);
+
+    BinWriter w;
+    index.serialize(w);
+    tree.serialize(w);
+    lsh.serialize(w);
+
+    BinReader r(w.buffer().data(), w.buffer().size(), "test");
+    InvertedIndex index2;
+    KdTree tree2;
+    Lsh lsh2;
+    index2.deserialize(r);
+    tree2.deserialize(r, vectors);
+    lsh2.deserialize(r, vectors);
+    CHECK(r.done());
+
+    // A deserialized index answers identically to the one serialized.
+    CHECK(index2.indexed_docs() == index.indexed_docs());
+    CHECK(index2.vocabulary_size() == index.vocabulary_size());
+    const char* queries[] = {"primary key", "normalization", "locking table"};
+    for (const char* q : queries)
+        CHECK(same_results(index.search(q, 6), index2.search(q, 6)));
+
+    Vec<float> query;
+    for (uint32_t d = 0; d < 16; ++d) query.push_back(rng.uniform());
+    normalize(query.begin(), 16);
+    CHECK(same_results(tree.search(query.begin(), 4), tree2.search(query.begin(), 4)));
+    CHECK(same_results(lsh.search(query.begin(), 4), lsh2.search(query.begin(), 4)));
+}
+
+static void test_course_cache_file() {
+    // Fixture interface files (source of the staleness checksum).
+    float values[6 * 3] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 0, 1, 2, 0, 2, 3, 0, 3};
+    std::string chunks_path = tmp_path("cc_chunks.jsonl");
+    std::string emb_path = tmp_path("cc_emb.bin");
+    write_bytes(chunks_path, json_family_file(kChunkLines, 1));
+    write_bytes(emb_path, embedding_file(2, 3, values));  // only 2 rows used
+
+    Vec<ChunkRecord> chunks = load_chunks(chunks_path);
+    NormalizedVectors vectors;
+    vectors.build(values, 2, 3);
+    InvertedIndex keyword;
+    keyword.build(chunks);
+    KdTree tree;
+    tree.build(vectors);
+    Lsh lsh(4, 6);
+    lsh.build(vectors);
+
+    uint32_t source = source_checksum(chunks_path, emb_path);
+    std::string cache_path = tmp_path("cc_engine_index.bin");
+    save_course_cache(cache_path, chunks, keyword, tree, lsh, source);
+
+    Vec<ChunkRecord> chunks2;
+    InvertedIndex keyword2;
+    KdTree tree2;
+    Lsh lsh2;
+    std::string why;
+
+    // Fresh cache loads and matches.
+    CHECK(load_course_cache(cache_path, source, vectors, chunks2, keyword2,
+                            tree2, lsh2, why));
+    CHECK(chunks2.size() == chunks.size());
+    CHECK(chunks2[1].chunk_id == "bb22" && chunks2[1].low_confidence);
+    CHECK(same_results(keyword.search("normalization", 5),
+                       keyword2.search("normalization", 5)));
+
+    // Stale: source checksum changed (as after re-ingestion).
+    CHECK(!load_course_cache(cache_path, source ^ 0x1234u, vectors, chunks2,
+                             keyword2, tree2, lsh2, why));
+    CHECK(why.find("changed") != std::string::npos);
+
+    // Corrupt: payload byte flipped → checksum failure, not a crash.
+    std::ifstream in(cache_path.c_str(), std::ios::binary);
+    std::ostringstream buf;
+    buf << in.rdbuf();
+    std::string raw = buf.str();
+    raw[raw.size() - 2] ^= 0x40;
+    write_bytes(tmp_path("cc_corrupt.bin"), raw);
+    CHECK(!load_course_cache(tmp_path("cc_corrupt.bin"), source, vectors, chunks2,
+                             keyword2, tree2, lsh2, why));
+    CHECK(why.find("checksum") != std::string::npos);
+
+    // Missing file is a rebuild, not an error.
+    CHECK(!load_course_cache(tmp_path("cc_missing.bin"), source, vectors, chunks2,
+                             keyword2, tree2, lsh2, why));
+}
+
 int main(int argc, char** argv) {
     g_tmp_dir = (argc > 1) ? argv[1] : ".";
     test_vec();
@@ -677,6 +816,9 @@ int main(int argc, char** argv) {
     test_trie_autocomplete();
     test_bst_and_avl();
     test_levenshtein_and_nearby();
+    test_binio_round_trip();
+    test_structure_serialization_round_trip();
+    test_course_cache_file();
     if (g_failures == 0) {
         std::printf("OK: %d checks passed\n", g_checks);
         return 0;
