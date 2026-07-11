@@ -85,11 +85,11 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [ ] Hand-label the topic seed set (≥300 items across 2 courses; background task, start early)
 
 **Classifiers**
-- [ ] Build the labeled-dataset loader with a held-out split
-- [ ] Train Logistic Regression, SVM, and Random Forest topic classifiers on TF-IDF/embedding features
-- [ ] Implement the embedding-cosine-to-centroid baseline
-- [ ] Implement from-scratch accuracy, precision, recall, F1, and confusion matrix; evaluate all models on the held-out split
-- [ ] Train the MLP (TF-IDF → topic); record loss/accuracy training curves per epoch
+- [x] Build the labeled-dataset loader with a held-out split (stratified per class; `python -m brain label` helper writes labels/&lt;course&gt;.jsonl)
+- [ ] Train Logistic Regression, SVM, and Random Forest topic classifiers on TF-IDF/embedding features — pipeline built and tested end-to-end on synthetic data (`python -m brain train`); real training awaits the hand-labeled seed set
+- [x] Implement the embedding-cosine-to-centroid baseline
+- [x] Implement from-scratch accuracy, precision, recall, F1, and confusion matrix; evaluate all models on the held-out split
+- [ ] Train the MLP (TF-IDF → topic); record loss/accuracy training curves per epoch — per-epoch curve recording implemented (partial_fit loop); real training awaits labels
 - [ ] Produce the full model-comparison table; select the production tagger (target ≥75% accuracy)
 - [ ] Wire the production tagger into ingestion for auto-tagging; write `topics.json` with provenance
 - [ ] Support manual tag correction that survives re-tagging
