@@ -1,9 +1,16 @@
 [
+ "algorithms",
+ "arrays",
  "classes-objects",
- "collections",
+ "collections-generics",
+ "concurrency",
  "exceptions",
  "file-io",
+ "gui",
  "inheritance",
  "interfaces",
- "polymorphism"
+ "java-basics",
+ "jdbc",
+ "polymorphism",
+ "uml"
 ]
