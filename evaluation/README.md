@@ -24,3 +24,14 @@ python -m brain evaluate --modes keyword
 
 Targets (PRD): recall@5 ≥ 0.8 (stretch 0.9); the hybrid vs. keyword-only vs.
 vector-only comparison in the report comes from this same run.
+
+**Authoring lessons from the first baseline run** (reports/retrieval_baseline_2026-07-11.txt):
+
+- List **every acceptable chunk** in `expected_chunk_ids`, not just one. Big
+  textbooks discuss a topic across dozens of chunks; expecting one exact
+  chunk punishes retrieval for finding an equally correct page.
+- Prefer questions about **distinctive content** (a specific example, rule,
+  or slide) over broad topics ("how do you find eigenvalues" matches
+  hundreds of book chunks — recall@5 against one chunk ID is near-random).
+- Phrase questions the way you'd actually ask while studying — that's what
+  the semantic mode is being graded on.
