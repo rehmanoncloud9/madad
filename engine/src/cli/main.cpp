@@ -19,6 +19,7 @@
 #include <string>
 
 #include "../core/list.hpp"
+#include "../io/course_cache.hpp"
 #include "../io/loaders.hpp"
 #include "../retrieval/hybrid.hpp"
 #include "../retrieval/keyword.hpp"
@@ -78,14 +79,57 @@ struct LoadedCourse {
     madad::Lsh lsh;
     madad::Vocabulary vocab;
     bool ready = false;
+    bool from_cache = false;   // last load came from the serialized index
+    std::string cache_note;    // why the cache was not used (empty if it was)
 
-    void load(const Options& opt, const std::string& course) {
-        index = madad::load_course(registry_path(opt), course);
-        keyword.build(index.chunks);
+    void load(const Options& opt, const std::string& course,
+              bool force_rebuild = false) {
+        Vec<CourseEntry> entries = madad::load_registry(registry_path(opt));
+        const CourseEntry* found = nullptr;
+        for (size_t i = 0; i < entries.size(); ++i)
+            if (entries[i].course_id == course) { found = &entries[i]; break; }
+        if (!found) {
+            std::string known;
+            for (size_t i = 0; i < entries.size(); ++i) {
+                if (i) known += ", ";
+                known += entries[i].course_id;
+            }
+            throw EngineError("course '" + course + "' not in registry (known: " +
+                              (known.empty() ? "none" : known) + ")");
+        }
+
+        index.course_id = course;
+        index.embeddings = madad::load_embeddings(found->embeddings_path);
         vectors.build(index.embeddings.data, index.embeddings.count,
                       index.embeddings.dimension);
-        kdtree.build(vectors);
-        lsh.build(vectors);
+
+        uint32_t source = madad::source_checksum(found->chunks_path,
+                                                 found->embeddings_path);
+        size_t slash = found->chunks_path.find_last_of("/\\");
+        std::string cache_path =
+            (slash == std::string::npos ? std::string()
+                                        : found->chunks_path.substr(0, slash + 1)) +
+            "engine_index.bin";
+
+        from_cache = false;
+        cache_note.clear();
+        if (force_rebuild) cache_note = "rebuild forced";
+        if (!force_rebuild &&
+            madad::load_course_cache(cache_path, source, vectors, index.chunks,
+                                     keyword, kdtree, lsh, cache_note)) {
+            from_cache = true;
+        } else {
+            index.chunks = madad::load_chunks(found->chunks_path);
+            if (index.embeddings.count != index.chunks.size())
+                throw EngineError(
+                    "course '" + course + "': embedding count does not match "
+                    "chunk count — index is corrupt; re-ingest");
+            keyword.build(index.chunks);
+            kdtree.build(vectors);
+            lsh.build(vectors);
+            madad::save_course_cache(cache_path, index.chunks, keyword, kdtree,
+                                     lsh, source);
+        }
         vocab.build(keyword);
         ready = true;
     }
@@ -328,7 +372,8 @@ void print_help() {
     std::cout <<
         "commands:\n"
         "  courses            list registered courses\n"
-        "  use <course>       load a course\n"
+        "  use <course>       load a course (serialized index when fresh)\n"
+        "  reindex            force-rebuild the current course's index\n"
         "  mode <m>           keyword | semantic | hybrid | graph\n"
         "  k <n>              number of results\n"
         "  suggest <prefix>   autocomplete a 3+ character prefix\n"
@@ -375,16 +420,28 @@ int run_interactive(const Options& opt) {
             } catch (const EngineError& e) {
                 std::cout << "error: " << e.what() << "\n";
             }
-        } else if (line.compare(0, 4, "use ") == 0) {
+        } else if (line.compare(0, 4, "use ") == 0 || line == "reindex") {
+            bool force = line == "reindex";
+            std::string course = force ? course_id : line.substr(4);
+            if (force && course.empty()) {
+                std::cout << "no course loaded — 'use <course>' first\n";
+                std::cout << "> " << std::flush;
+                continue;
+            }
             try {
                 QueryTimer timer;
-                loaded.load(opt, line.substr(4));
-                course_id = line.substr(4);
-                std::cout << "loaded " << course_id << ": "
-                          << loaded.index.chunks.size() << " chunks, "
-                          << loaded.keyword.vocabulary_size() << " terms, dim "
-                          << loaded.index.embeddings.dimension << " ("
-                          << static_cast<int>(timer.elapsed_ms()) << " ms)\n";
+                loaded.load(opt, course, force);
+                course_id = course;
+                std::cout << (loaded.from_cache
+                                  ? "loaded serialized index for "
+                                  : "built index for ")
+                          << course_id << ": " << loaded.index.chunks.size()
+                          << " chunks, " << loaded.keyword.vocabulary_size()
+                          << " terms, dim " << loaded.index.embeddings.dimension
+                          << " (" << static_cast<int>(timer.elapsed_ms()) << " ms)\n";
+                if (!loaded.from_cache)
+                    std::cout << "note: " << loaded.cache_note
+                              << " — serialized for next time\n";
                 size_t flagged = 0;
                 for (size_t i = 0; i < loaded.index.chunks.size(); ++i)
                     if (loaded.index.chunks[i].low_confidence) ++flagged;
