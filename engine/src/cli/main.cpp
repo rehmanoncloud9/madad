@@ -40,7 +40,7 @@ using madad::Vec;
 
 namespace {
 
-const char* kEngineVersion = "0.3.0";
+const char* kEngineVersion = "0.4.0";
 
 struct Options {
     std::string data_dir = "data";
@@ -80,6 +80,7 @@ struct LoadedCourse {
     madad::Lsh lsh;
     madad::Vocabulary vocab;
     madad::ConceptGraph graph;
+    Vec<madad::Assessment> quizzes;
     bool ready = false;
     bool from_cache = false;   // last load came from the serialized index
     bool has_manual_graph = false;
@@ -138,7 +139,19 @@ struct LoadedCourse {
         // plus manual prerequisite edges when the course ships them.
         graph.build_from_chunks(index.chunks);
         has_manual_graph = graph.merge_graph_file(course_dir + "concept_graph.json");
+        quizzes = madad::load_quizzes(course_dir + "quizzes.json");
         ready = true;
+    }
+
+    // Keep only chunks of `doc_type` ("" keeps everything), truncated to k.
+    Vec<ScoredDoc> filter_doc_type(const Vec<ScoredDoc>& hits,
+                                   const std::string& doc_type, size_t k) const {
+        Vec<ScoredDoc> out;
+        for (size_t i = 0; i < hits.size() && out.size() < k; ++i)
+            if (doc_type.empty() ||
+                index.chunks[hits[i].chunk_index].doc_type == doc_type)
+                out.push_back(hits[i]);
+        return out;
     }
 
     // "Did you mean": nearby vocabulary terms for query terms with no hits.
@@ -222,6 +235,7 @@ int run_json_mode(const Options& opt) {
     std::string ann = req->getString("ann", "kdtree");
     std::string graph_from = req->getString("from");
     std::string graph_to = req->getString("to");
+    std::string doc_type = req->getString("doc_type");
     bool include_flagged = false;
     if (const JsonValue* f = req->get("include_flagged"))
         include_flagged = f->asBool();
@@ -362,21 +376,24 @@ int run_json_mode(const Options& opt) {
             madad::normalize(embedding.begin(), static_cast<uint32_t>(embedding.size()));
 
         QueryTimer timer;
+        // Doc-type filtering post-filters a larger pool so k survivors remain.
+        size_t want = doc_type.empty() ? static_cast<size_t>(k)
+                                       : static_cast<size_t>(k) * 4 + 8;
         Vec<ScoredDoc> hits;
         if (mode == "keyword") {
-            hits = loaded.keyword.search(query_text, static_cast<size_t>(k),
-                                         include_flagged);
+            hits = loaded.keyword.search(query_text, want, include_flagged);
         } else if (mode == "semantic") {
-            hits = loaded.semantic(embedding.begin(), static_cast<size_t>(k),
+            hits = loaded.semantic(embedding.begin(), want,
                                    ann == "lsh", include_flagged);
         } else {  // hybrid: both lists with headroom, fused through the top-K heap
-            size_t pool = static_cast<size_t>(k) * 4 + 8;
+            size_t pool = want * 4 + 8;
             Vec<ScoredDoc> kw = loaded.keyword.search(query_text, pool, include_flagged);
             Vec<ScoredDoc> sem = loaded.semantic(embedding.begin(), pool,
                                                  ann == "lsh", include_flagged);
-            hits = madad::fuse(kw, sem, weights, static_cast<size_t>(k),
+            hits = madad::fuse(kw, sem, weights, want,
                                static_cast<uint32_t>(loaded.index.chunks.size()));
         }
+        hits = loaded.filter_doc_type(hits, doc_type, static_cast<size_t>(k));
         double ms = timer.elapsed_ms();
         log_query(opt, mode, course, ms, hits.size(), query_text);
 
@@ -429,6 +446,9 @@ void print_help() {
         "  mode <m>           keyword | semantic | hybrid | graph\n"
         "  k <n>              number of results\n"
         "  suggest <prefix>   autocomplete a 3+ character prefix\n"
+        "  quizzes            list recorded assessments with marks\n"
+        "  filter <type|off>  restrict results to one doc type\n"
+        "  ingest <folder> <course>  run Brain ingestion, then load the course\n"
         "  topics             list the course's concept-graph topics\n"
         "  graph [topic]      graph summary, or a topic's neighbors\n"
         "  path <from> <to>   Dijkstra learning path between two topics\n"
@@ -445,6 +465,7 @@ int run_interactive(const Options& opt) {
     LoadedCourse loaded;
     std::string course_id;
     std::string mode = "keyword";
+    std::string doc_filter;  // empty = all doc types
     int k = 5;
     madad::DoublyList<std::string> history;  // doubly linked: browse both ways
     const size_t kHistoryCap = 50;
@@ -531,6 +552,64 @@ int run_interactive(const Options& opt) {
                 for (size_t i = 0; i < sugg.size(); ++i)
                     std::cout << "  " << sugg[i].term << " (" << sugg[i].count << ")\n";
             }
+        } else if (line == "quizzes") {
+            if (!loaded.ready) {
+                std::cout << "no course loaded — 'use <course>' first\n";
+            } else if (loaded.quizzes.empty()) {
+                std::cout << "no assessments recorded — add marks with "
+                          << "`python -m brain add-quiz`\n";
+            } else {
+                for (size_t i = 0; i < loaded.quizzes.size(); ++i) {
+                    const madad::Assessment& a = loaded.quizzes[i];
+                    std::cout << "  " << a.date << "  " << a.type << "  "
+                              << a.marks_obtained << "/" << a.marks_total << "  "
+                              << a.source_file << " ("
+                              << a.question_chunk_ids.size() << " questions)\n";
+                }
+            }
+        } else if (line.compare(0, 7, "filter ") == 0) {
+            std::string t = line.substr(7);
+            if (t == "off" || t == "all") {
+                doc_filter.clear();
+                std::cout << "filter: off\n";
+            } else if (t == "lecture" || t == "quiz" || t == "notes" ||
+                       t == "past_paper" || t == "handout_image") {
+                doc_filter = t;
+                std::cout << "filter: " << doc_filter << "\n";
+            } else {
+                std::cout << "unknown doc type '" << t
+                          << "' (lecture|quiz|notes|past_paper|handout_image|off)\n";
+            }
+        } else if (line.compare(0, 7, "ingest ") == 0) {
+            // Ingest trigger (R13): the Engine never parses — it shells out to
+            // the Brain, the only component allowed to.
+            std::string rest = line.substr(7);
+            size_t space = rest.rfind(' ');
+            if (space == std::string::npos) {
+                std::cout << "usage: ingest <folder> <course>\n";
+            } else {
+                std::string folder = rest.substr(0, space);
+                std::string course = rest.substr(space + 1);
+                std::string cmd = "python -m brain ingest \"" + folder +
+                                  "\" --course \"" + course + "\" --data-dir \"" +
+                                  opt.data_dir + "\"";
+                std::cout << "running: " << cmd << "\n";
+                int rc = std::system(cmd.c_str());
+                if (rc != 0) {
+                    std::cout << "ingestion failed (exit " << rc
+                              << ") — is the Brain installed? (pip install -r "
+                              << "requirements.txt)\n";
+                } else {
+                    try {
+                        loaded.load(opt, course, /*force_rebuild=*/true);
+                        course_id = course;
+                        std::cout << "loaded " << course << ": "
+                                  << loaded.index.chunks.size() << " chunks\n";
+                    } catch (const EngineError& e) {
+                        std::cout << "error: " << e.what() << "\n";
+                    }
+                }
+            }
         } else if (line == "topics" || line == "graph" ||
                    line.compare(0, 6, "graph ") == 0 ||
                    line.compare(0, 5, "path ") == 0) {
@@ -611,7 +690,11 @@ int run_interactive(const Options& opt) {
                 if (history.size() > kHistoryCap) history.pop_front();
 
                 QueryTimer timer;
-                Vec<ScoredDoc> hits = loaded.keyword.search(line, static_cast<size_t>(k));
+                size_t want = doc_filter.empty() ? static_cast<size_t>(k)
+                                                 : static_cast<size_t>(k) * 4 + 8;
+                Vec<ScoredDoc> hits = loaded.keyword.search(line, want);
+                hits = loaded.filter_doc_type(hits, doc_filter,
+                                              static_cast<size_t>(k));
                 double ms = timer.elapsed_ms();
                 log_query(opt, mode, course_id, ms, hits.size(), line);
 
