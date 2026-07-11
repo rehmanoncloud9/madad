@@ -1,0 +1,7 @@
+{
+  "question": "what are the major topics covered in the database systems course",
+  "course": "DBS",
+  "expected_chunk_ids": ["1b0d0967652434cc"],
+  "expected_document": "Lectures\\19 January - 25 January\\Week 1 - Lecture 1\\Week 1 - Lecture 1.pdf",
+  "expected_topic": "course-overview"
+}

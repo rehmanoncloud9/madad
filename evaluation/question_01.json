@@ -1,0 +1,7 @@
+{
+  "question": "what does the pigeonhole principle say",
+  "course": "DiscreteMath",
+  "expected_chunk_ids": ["ce3ae58e556edebb"],
+  "expected_document": "17 November - 23 November\\DM Lecture 26\\DM Lecture 10-1(CS15).pdf",
+  "expected_topic": "counting"
+}

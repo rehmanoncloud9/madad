@@ -1,0 +1,7 @@
+{
+  "question": "which lab is about latches and flip flops",
+  "course": "DLD",
+  "expected_chunk_ids": ["13401c4e56027f6d"],
+  "expected_document": "Labs\\Lab 11 (2).docx",
+  "expected_topic": "sequential-circuits"
+}

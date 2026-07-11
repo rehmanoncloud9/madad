@@ -1,0 +1,7 @@
+{
+  "question": "when is the method of lagrange multipliers useful for finding extrema",
+  "course": "MVC",
+  "expected_chunk_ids": ["f2e3e3afd00df3de", "c3e6f91543768dd0"],
+  "expected_document": "Lectures\\CalculusVolume3.pdf",
+  "expected_topic": "optimization"
+}

@@ -1,0 +1,7 @@
+{
+  "question": "how do you find the eigenvalues of a matrix",
+  "course": "LinearAlgebra",
+  "expected_chunk_ids": ["ecd881b829483e34"],
+  "expected_document": "Books\\10th Edt. Advanced Engineering Mathematics.pdf",
+  "expected_topic": "eigenvalues"
+}
