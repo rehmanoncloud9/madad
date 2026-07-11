@@ -75,6 +75,38 @@ def cmd_query(args) -> int:
     return 0
 
 
+def cmd_add_quiz(args) -> int:
+    from .quizzes import add_quiz
+
+    try:
+        entry = add_quiz(args.data_dir, args.course, args.source_file, args.type,
+                         args.date, args.marks_obtained, args.marks_total)
+    except InterfaceFileError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"recorded {entry['assessment_id']}: {entry['marks_obtained']}/"
+          f"{entry['marks_total']} on {entry['date']} "
+          f"({len(entry['question_chunk_ids'])} question chunks)")
+    return 0
+
+
+def cmd_quizzes(args) -> int:
+    from .quizzes import read_quizzes
+
+    try:
+        assessments = read_quizzes(args.data_dir, args.course)
+    except InterfaceFileError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    if not assessments:
+        print(f"no assessments recorded for {args.course} — use add-quiz")
+        return 0
+    for a in assessments:
+        print(f"{a['date']}  {a['type']:>10}  {a['marks_obtained']}/{a['marks_total']}"
+              f"  {a['source_file']}  ({len(a['question_chunk_ids'])} questions)")
+    return 0
+
+
 def cmd_courses(args) -> int:
     import os
     try:
@@ -123,6 +155,24 @@ def main(argv=None) -> int:
     p_query.add_argument("--dev-hash-embedder", action="store_true",
                          help="TEST ONLY: model-free deterministic embedder")
     p_query.set_defaults(func=cmd_query)
+
+    p_addq = sub.add_parser("add-quiz",
+                            help="record an assessment's marks and metadata")
+    p_addq.add_argument("source_file",
+                        help="quiz file as ingested (relative path in the course folder)")
+    p_addq.add_argument("--course", required=True)
+    p_addq.add_argument("--type", default="quiz",
+                        choices=["quiz", "midterm", "final", "past_paper", "assignment"])
+    p_addq.add_argument("--date", required=True, help="YYYY-MM-DD")
+    p_addq.add_argument("--marks-obtained", type=float, required=True)
+    p_addq.add_argument("--marks-total", type=float, required=True)
+    p_addq.add_argument("--data-dir", default="data")
+    p_addq.set_defaults(func=cmd_add_quiz)
+
+    p_quizzes = sub.add_parser("quizzes", help="list recorded assessments")
+    p_quizzes.add_argument("--course", required=True)
+    p_quizzes.add_argument("--data-dir", default="data")
+    p_quizzes.set_defaults(func=cmd_quizzes)
 
     p_courses = sub.add_parser("courses", help="list registered courses")
     p_courses.add_argument("--data-dir", default="data")
