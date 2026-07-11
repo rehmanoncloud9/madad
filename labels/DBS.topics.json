@@ -1,0 +1,10 @@
+[
+ "concurrency",
+ "er-model",
+ "indexing",
+ "normalization",
+ "recovery",
+ "relational-model",
+ "sql",
+ "transactions"
+]
