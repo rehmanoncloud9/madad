@@ -91,8 +91,8 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [x] Implement from-scratch accuracy, precision, recall, F1, and confusion matrix; evaluate all models on the held-out split
 - [x] Train the MLP (TF-IDF → topic); record loss/accuracy training curves per epoch — 90.5% on DBS; curves in reports/classifier_comparison.json
 - [x] Produce the full model-comparison table; select the production tagger (target ≥75% accuracy) — reports/classifier_comparison_{DBS,OOP}.md; production tagger: SVM on embeddings
-- [ ] Wire the production tagger into ingestion for auto-tagging; write `topics.json` with provenance
-- [ ] Support manual tag correction that survives re-tagging
+- [x] Wire the production tagger into ingestion for auto-tagging; write `topics.json` with provenance — `python -m brain tag` + automatic post-ingest tagging when a model exists; secondary tags feed graph co-occurrence
+- [x] Support manual tag correction that survives re-tagging — labels/*.jsonl entries always override predictions; unit-tested with a contradicting label
 
 **Measurement deliverables**
 - [ ] Run retrieval evaluation: recall@5 (target ≥0.8) and MRR on the standing set

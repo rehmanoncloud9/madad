@@ -108,10 +108,10 @@ class TestTrainingPipeline(ChdirTestCase):
         self.assertEqual(len(curves["loss"]), 12)
         self.assertEqual(len(curves["val_accuracy"]), 12)
 
-        # Report artifacts and model artifacts exist.
+        # Report artifacts and model artifacts exist (per-course model dir).
         self.assertTrue(os.path.exists("reports/classifier_comparison.md"))
-        self.assertTrue(os.path.exists("data/models/production.json"))
-        self.assertTrue(os.path.exists("data/models/mlp_tfidf.joblib"))
+        self.assertTrue(os.path.exists("data/models/DBS/production.json"))
+        self.assertTrue(os.path.exists("data/models/DBS/mlp_tfidf.joblib"))
 
         # topics.json honors the contract encoding (header + checksum).
         header, payload = read_json_family("data/courses/DBS/topics.json",
@@ -127,6 +127,65 @@ class TestTrainingPipeline(ChdirTestCase):
 
         with self.assertRaisesRegex(ClassificationError, "no labels"):
             train_all(["Nowhere"], embedder=HashEmbedder(8))
+
+
+class TestTagging(ChdirTestCase):
+    def test_tag_course_with_manual_override_and_idempotency(self):
+        from brain import classification
+        from brain.interface_files import read_chunk_file
+        from brain.tagging import TaggingError, tag_course
+
+        # Train a tiny model on separable synthetic labels.
+        os.makedirs("labels", exist_ok=True)
+        with open(os.path.join("labels", "DBS.jsonl"), "w", encoding="utf-8") as f:
+            for item in synth_labels("DBS"):
+                f.write(json.dumps(item) + "\n")
+        embedder = HashEmbedder(48)
+        with mock.patch.object(classification, "MLP_EPOCHS", 8):
+            classification.train_all(["DBS"], embedder=embedder,
+                                     models_dir=os.path.join("data", "models", "DBS"))
+
+        # A course with unlabeled chunks (clear vocab) + one hand-labeled chunk
+        # whose label CONTRADICTS its text — the manual label must win.
+        chunks = [
+            Chunk(chunk_id="u1", course_id="DBS", doc_type="lecture",
+                  source_file="a.pdf", page_or_slide="page 1",
+                  text=TOPIC_VOCAB["transactions"] * 2),
+            Chunk(chunk_id="u2", course_id="DBS", doc_type="lecture",
+                  source_file="a.pdf", page_or_slide="page 2",
+                  text=TOPIC_VOCAB["indexing"] * 2),
+            Chunk(chunk_id="corrected", course_id="DBS", doc_type="lecture",
+                  source_file="a.pdf", page_or_slide="page 3",
+                  text=TOPIC_VOCAB["indexing"] * 2),
+        ]
+        write_chunk_file(os.path.join("data", "courses", "DBS", "chunks.jsonl"),
+                         chunks)
+        with open(os.path.join("labels", "DBS.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"chunk_id": "corrected", "course_id": "DBS",
+                                "text": "x", "topic": "normalization",
+                                "labeled_at": "2026-07-12T00:00:00Z"}) + "\n")
+
+        summary = tag_course("DBS", embedder=embedder)
+        self.assertEqual(summary["chunks"], 3)
+        self.assertEqual(summary["manual"], 1)
+
+        tagged = {c.chunk_id: c for c in read_chunk_file(
+            os.path.join("data", "courses", "DBS", "chunks.jsonl"))}
+        self.assertEqual(tagged["u1"].topic_tags[0], "transactions")
+        self.assertEqual(tagged["u2"].topic_tags[0], "indexing")
+        # Manual correction beats the model, and survives re-tagging.
+        self.assertEqual(tagged["corrected"].topic_tags, ["normalization"])
+        tag_course("DBS", embedder=embedder)
+        retagged = {c.chunk_id: c for c in read_chunk_file(
+            os.path.join("data", "courses", "DBS", "chunks.jsonl"))}
+        self.assertEqual(retagged["corrected"].topic_tags, ["normalization"])
+        self.assertEqual(retagged["u1"].topic_tags, tagged["u1"].topic_tags)
+
+    def test_missing_model_fails_loud(self):
+        from brain.tagging import TaggingError, tag_course
+
+        with self.assertRaisesRegex(TaggingError, "no trained model"):
+            tag_course("Ghost", embedder=HashEmbedder(8))
 
 
 if __name__ == "__main__":

@@ -37,6 +37,19 @@ def cmd_ingest(args) -> int:
         print(line)
     print(f"Embedding dimension: {report.embedding_dimension} "
           f"({getattr(embedder, 'model_name', 'unknown')})")
+
+    # R11: the best model powers auto-tagging in ingestion — tag right away
+    # when this course has a trained model.
+    import os
+    if os.path.isdir(os.path.join("data", "models", args.course)):
+        from .tagging import TaggingError, tag_course
+        try:
+            summary = tag_course(args.course, data_dir=args.data_dir,
+                                 embedder=embedder)
+            print(f"auto-tagged {summary['auto']} chunks "
+                  f"({summary['manual']} manual labels applied)")
+        except TaggingError as e:
+            print(f"auto-tagging skipped: {e}", file=sys.stderr)
     return 0
 
 
@@ -111,6 +124,30 @@ def cmd_train(args) -> int:
         print(f"  {name:24s} accuracy {m['accuracy']:.3f}  "
               f"macro-F1 {m['macro_f1']:.3f}{marker}")
     print("full report: reports/classifier_comparison.md")
+    return 0
+
+
+def cmd_tag(args) -> int:
+    from .tagging import TaggingError, tag_course
+
+    embedder = None
+    if args.dev_hash_embedder:
+        from .features import HashEmbedder
+        print("WARNING: dev/test hash embedder — meaningless vectors",
+              file=sys.stderr)
+        embedder = HashEmbedder()
+    try:
+        summary = tag_course(args.course, data_dir=args.data_dir,
+                             models_dir=args.models_dir, embedder=embedder)
+    except (TaggingError, InterfaceFileError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"tagged {summary['chunks']} chunks of {summary['course']} with "
+          f"{summary['model']}: {summary['auto']} auto, {summary['manual']} manual, "
+          f"{summary['multi_tag']} with a secondary tag")
+    for topic, n in summary["topic_counts"].items():
+        print(f"  {topic}: {n}")
+    print("note: the Engine rebuilds its index on next load (chunk file changed)")
     return 0
 
 
@@ -229,6 +266,16 @@ def main(argv=None) -> int:
     p_train.add_argument("--dev-hash-embedder", action="store_true",
                          help="TEST ONLY: model-free deterministic embedder")
     p_train.set_defaults(func=cmd_train)
+
+    p_tag = sub.add_parser("tag",
+                           help="auto-tag a course's chunks with the trained model")
+    p_tag.add_argument("--course", required=True)
+    p_tag.add_argument("--models-dir", default=None,
+                       help="model artifacts (default: data/models/<course>)")
+    p_tag.add_argument("--data-dir", default="data")
+    p_tag.add_argument("--dev-hash-embedder", action="store_true",
+                       help="TEST ONLY: model-free deterministic embedder")
+    p_tag.set_defaults(func=cmd_tag)
 
     p_eval = sub.add_parser("evaluate",
                             help="run the standing evaluation set through the Engine")
