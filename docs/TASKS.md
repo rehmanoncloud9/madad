@@ -104,17 +104,17 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 
 ## Phase 5 — P1 Features (only after both gates)
 
-- [ ] Weakness scoring: per-topic quiz-score averages in a hash map; weakest-K via from-scratch min-heap
-- [ ] Priority queue over registered assessment dates
-- [ ] Revision pack: weakest topics + BFS-expanded related topics + linked slides + past questions, reusing existing retrieval only
-- [ ] GUI thin shell over JSON mode: search box with autocomplete, results list with jump info, course selector, graph view, revision pack view, quiz entry form (zero business logic; one-week budget)
+- [x] Weakness scoring: per-topic quiz-score averages in a hash map; weakest-K via from-scratch min-heap — `weakness` command + JSON mode
+- [x] Priority queue over registered assessment dates — `python -m brain register-assessment` + Engine `upcoming` (binary-heap queue)
+- [x] Revision pack: weakest topics + BFS-expanded related topics + linked slides + past questions, reusing existing retrieval only — `revision` command + JSON mode, verified on real DBS marks
+- [x] GUI thin shell over JSON mode: search box with autocomplete, results list with jump info, course selector, graph view, revision pack view, quiz entry form (zero business logic; one-week budget) — `streamlit run gui/app.py`; renders Engine JSON and calls existing Brain functions only
 - [ ] Installer: prebuilt Windows Engine binary; Brain bundled (PyInstaller or silent venv bootstrap); first-run download of embedding model + Tesseract with size stated; `install.bat` + 5-step README with screenshots
 - [ ] Validate: fresh Windows laptop, zip to first successful search in under 10 minutes, no manual dependency steps; uninstall = delete one folder
 - [ ] Onboard 5 classmate beta testers using the installer as its first real test
 
 ## Phase 6 — Polish & Reports
 
-- [ ] Ask Mode (bonus, only if everything else is done): retrieved chunks → Ollama → cited answer; no retrieval means no answer
+- [x] Ask Mode (bonus, only if everything else is done): retrieved chunks → Ollama → cited answer; no retrieval means no answer — `python -m brain ask "<question>" --course <id>`; refusal rules unit-tested, degrades gracefully when Ollama is absent
 - [ ] Feature freeze
 - [ ] CS250 report: component ownership table, benchmarks, comparison studies, complexity analysis
 - [ ] CS272 report: pipeline grounding, model comparison with all metrics and confusion matrices, MLP training curves, retrieval evaluation
