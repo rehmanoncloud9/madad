@@ -1,0 +1,3 @@
+Madad index load benchmark (synthetic, disclosed; includes embedding load + vocabulary rebuild)
+   20000 chunks x 384 dims | cold build    6778 ms | serialize    152 ms | warm load     222 ms (<1 s budget: PASS) | speedup 30.5x
+   50000 chunks x 384 dims | cold build   19428 ms | serialize    449 ms | warm load     551 ms (<1 s budget: PASS) | speedup 35.2x
