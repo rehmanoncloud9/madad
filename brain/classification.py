@@ -126,8 +126,16 @@ def train_mlp_with_curves(x_train, y_train, x_test, y_test, labels: list,
     return mlp, curves
 
 
+def default_models_dir(courses: list) -> str:
+    """Each course set gets its own artifact directory — per-course models
+    must not overwrite each other (tagging loads data/models/<course>)."""
+    return os.path.join("data", "models", "-".join(sorted(courses)))
+
+
 def train_all(courses: list, embedder=None, reports_dir: str = "reports",
-              models_dir: str = os.path.join("data", "models")) -> dict:
+              models_dir: str = None) -> dict:
+    if models_dir is None:
+        models_dir = default_models_dir(courses)
     """Train every model, evaluate on the held-out split, write the report.
 
     Returns the comparison dict (model name → metrics)."""
