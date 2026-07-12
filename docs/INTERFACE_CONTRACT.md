@@ -128,6 +128,12 @@ characters); the response's `suggestions` array holds up to `k` vocabulary
 terms. Additive response field (v1): zero-result keyword/hybrid searches may
 include `suggestions` (nearby vocabulary terms for the unmatched query terms).
 
+Additive modes for weakness tracking (v1, P1): `mode: "weakness"` returns
+per-topic score averages and the weakest topics (`k` limits them);
+`mode: "revision"` returns a revision pack: weakest topics, BFS-related
+topics, linked lecture chunks, and past questions — composed entirely from
+existing retrieval.
+
 Graph mode (v1): optional `from` and `to` fields select the operation —
 neither → graph summary (topics with neighbors); `from` only → BFS expansion
 of related topics (depth-limited by `k`); both → Dijkstra learning path.
@@ -163,6 +169,12 @@ assessments (idempotent per `assessment_id` — re-adding replaces):
 `question_chunk_ids` reference chunks in the chunk file (`doc_type: quiz` or
 `past_paper`), which stay searchable like any other chunk. `topic_scores` is
 filled once the classifier tags questions (weakness tracking, P1).
+
+**Upcoming assessments** (v1, additive): a registered-but-not-yet-taken
+assessment carries `"marks_obtained": null` (and may have empty
+`question_chunk_ids`); an optional `title` names it. The Engine's assessment
+priority queue orders these by date; recording real marks later replaces the
+entry (same `assessment_id`).
 
 ### A.7 Registry payload shape
 
