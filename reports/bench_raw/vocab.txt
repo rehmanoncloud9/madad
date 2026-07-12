@@ -1,0 +1,12 @@
+
+=== vocabulary structures, 20000 terms ===
+hash table | build    11.1 ms | lookup   0.098 us | buckets 32768
+trie       | build    23.1 ms | lookup   0.485 us | nodes 78552 (~3068 KB)
+AVL        | build    15.7 ms | lookup   0.654 us | height 15 (sorted insert)
+BST        | build  4980.1 ms (20000 sorted inserts) | height 20000 — degenerate
+autocomplete 'nor' -> 5 suggestions in 3.766 ms (budget 10 ms)
+
+=== quicksort vs heapsort (result-ranking sorts) ===
+ random x 200000 | quicksort    46.4 ms | heapsort    85.3 ms
+ sorted x 200000 | quicksort     7.0 ms | heapsort    53.0 ms
+reverse x 200000 | quicksort     7.0 ms | heapsort    48.4 ms

@@ -1,0 +1,4 @@
+Madad keyword benchmark (synthetic chunks, disclosed; median of 6 queries, k=10)
+    1000 chunks | build    218.3 ms | indexed median    0.172 ms | linear median     199.91 ms | speedup    1165x | vocab 13988
+   10000 chunks | build   2459.6 ms | indexed median    2.044 ms | linear median    2252.13 ms | speedup    1102x | vocab 20042
+   50000 chunks | build  11702.8 ms | indexed median    9.345 ms | linear median   10944.61 ms | speedup    1171x | vocab 20042

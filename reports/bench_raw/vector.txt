@@ -1,0 +1,7 @@
+Madad vector benchmark: KD-tree vs LSH vs brute force (clustered synthetic, avg of 30 queries, k=10)
+  1000 x   16 | build kd       1 ms, lsh      9 ms | query kd  -0.000 ms (r@10 1.00, visit    31) | lsh   0.034 ms (r@10 0.99, cand    29) | brute    0.100 ms
+  1000 x   64 | build kd       3 ms, lsh     21 ms | query kd   0.051 ms (r@10 1.00, visit   115) | lsh   0.033 ms (r@10 0.97, cand    26) | brute    0.221 ms
+  1000 x  384 | build kd      17 ms, lsh    116 ms | query kd   1.101 ms (r@10 1.00, visit   127) | lsh   0.268 ms (r@10 0.56, cand    18) | brute    1.303 ms
+ 10000 x   16 | build kd      15 ms, lsh     69 ms | query kd   0.000 ms (r@10 1.00, visit   113) | lsh   0.099 ms (r@10 1.00, cand   289) | brute    0.800 ms
+ 10000 x   64 | build kd      60 ms, lsh    218 ms | query kd   1.473 ms (r@10 1.00, visit  1186) | lsh   0.158 ms (r@10 0.98, cand   294) | brute    1.985 ms
+ 10000 x  384 | build kd     336 ms, lsh   1199 ms | query kd  13.177 ms (r@10 1.00, visit  2047) | lsh   0.361 ms (r@10 0.56, cand   169) | brute   11.705 ms
