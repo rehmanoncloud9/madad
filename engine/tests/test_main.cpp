@@ -24,6 +24,7 @@
 #include "../src/vector/common.hpp"
 #include "../src/vector/kdtree.hpp"
 #include "../src/vector/lsh.hpp"
+#include "../src/assess/weakness.hpp"
 #include "../src/core/queue.hpp"
 #include "../src/graph/concept_graph.hpp"
 #include "../src/io/binio.hpp"
@@ -914,6 +915,97 @@ static void test_concept_graph_dijkstra_and_manual_edges() {
                      "missing 'a' or 'b'");
 }
 
+// --- Weakness tracking & revision packs (P1) ---------------------------------
+
+static Assessment make_assessment(const char* id, const char* date,
+                                  double obtained, double total,
+                                  std::initializer_list<const char*> qids) {
+    Assessment a;
+    a.assessment_id = id;
+    a.date = date;
+    a.type = "quiz";
+    a.marks_obtained = obtained;
+    a.marks_total = total;
+    a.has_marks = total > 0;
+    for (const char* q : qids) a.question_chunk_ids.push_back(q);
+    return a;
+}
+
+static void test_weakness_scoring() {
+    // Chunks: q1..q3 are quiz questions with tags; s1 a lecture slide.
+    Vec<ChunkRecord> chunks;
+    add_tagged_chunk(chunks, "q1", "normalization");
+    add_tagged_chunk(chunks, "q2", "sql", "normalization");
+    add_tagged_chunk(chunks, "q3", "sql");
+    chunks[0].doc_type = chunks[1].doc_type = chunks[2].doc_type = "quiz";
+    add_tagged_chunk(chunks, "s1", "normalization");
+    chunks[3].doc_type = "lecture";
+    chunks[3].text = "normalization removes redundancy from relations";
+
+    Vec<Assessment> assessments;
+    // Quiz A: 40% touching normalization+sql. Quiz B: 90% touching sql only.
+    assessments.push_back(make_assessment("A", "2026-03-01", 4, 10, {"q1", "q2"}));
+    assessments.push_back(make_assessment("B", "2026-04-01", 9, 10, {"q3"}));
+    // Upcoming (no marks) and an unparsable stale id (skipped, not fatal).
+    Assessment up = make_assessment("C", "2026-08-01", 0, 0, {});
+    up.title = "final";
+    assessments.push_back(up);
+    assessments.push_back(make_assessment("D", "2026-05-01", 5, 10, {"ghost"}));
+
+    Vec<TopicScore> scores = topic_scores(chunks, assessments);
+    CHECK(scores.size() == 2);
+    // normalization: only quiz A → 0.40. sql: (0.40 + 0.90)/2 = 0.65.
+    CHECK(scores[0].topic == "normalization");
+    CHECK(scores[0].average > 0.399 && scores[0].average < 0.401);
+    CHECK(scores[0].samples == 1);
+    CHECK(scores[1].topic == "sql");
+    CHECK(scores[1].average > 0.649 && scores[1].average < 0.651);
+
+    Vec<TopicScore> weakest = weakest_topics(scores, 1);
+    CHECK(weakest.size() == 1 && weakest[0].topic == "normalization");
+
+    Vec<Assessment> next = upcoming_assessments(assessments);
+    CHECK(next.size() == 1 && next[0].assessment_id == "C");
+}
+
+static void test_revision_pack_composes_existing_pieces() {
+    Vec<ChunkRecord> chunks;
+    add_tagged_chunk(chunks, "q1", "normalization");
+    chunks[0].doc_type = "quiz";
+    chunks[0].text = "define normalization and its anomalies";
+    add_tagged_chunk(chunks, "s1", "normalization", "sql");
+    chunks[1].doc_type = "lecture";
+    chunks[1].text = "normalization removes redundancy using functional dependencies";
+    add_tagged_chunk(chunks, "s2", "sql");
+    chunks[2].doc_type = "lecture";
+    chunks[2].text = "select statements join tables in sql queries";
+
+    Vec<Assessment> assessments;
+    assessments.push_back(make_assessment("A", "2026-03-01", 3, 10, {"q1"}));
+    Assessment up = make_assessment("F", "2026-09-01", 0, 0, {});
+    up.title = "final exam";
+    assessments.push_back(up);
+
+    ConceptGraph graph;
+    graph.build_from_chunks(chunks);  // s1 links normalization—sql
+    InvertedIndex keyword;
+    keyword.build(chunks);
+
+    RevisionPack pack =
+        build_revision_pack(chunks, assessments, graph, keyword, 3, 3);
+    CHECK(pack.upcoming.size() == 1 && pack.upcoming[0].title == "final exam");
+    CHECK(pack.weak_topics.size() == 1);
+    CHECK(pack.weak_topics[0].topic == "normalization");
+    // BFS depth-1 pulls the related topic through the co-occurrence edge.
+    CHECK(pack.related_topics.size() == 1 && pack.related_topics[0] == "sql");
+    // Slides: lecture chunks retrieved by keyword search for the weak topic.
+    CHECK(pack.slides.size() >= 1);
+    CHECK(chunks[pack.slides[0].chunk_index].doc_type == "lecture");
+    // Past questions tagged with the weak topic come back for retry.
+    CHECK(pack.questions.size() == 1);
+    CHECK(chunks[pack.questions[0].chunk_index].chunk_id == "q1");
+}
+
 int main(int argc, char** argv) {
     g_tmp_dir = (argc > 1) ? argv[1] : ".";
     test_vec();
@@ -943,6 +1035,8 @@ int main(int argc, char** argv) {
     test_queue();
     test_concept_graph_build_and_traversals();
     test_concept_graph_dijkstra_and_manual_edges();
+    test_weakness_scoring();
+    test_revision_pack_composes_existing_pieces();
     if (g_failures == 0) {
         std::printf("OK: %d checks passed\n", g_checks);
         return 0;
