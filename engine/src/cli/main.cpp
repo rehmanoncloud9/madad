@@ -18,6 +18,7 @@
 #include <iostream>
 #include <string>
 
+#include "../assess/weakness.hpp"
 #include "../core/list.hpp"
 #include "../graph/concept_graph.hpp"
 #include "../io/course_cache.hpp"
@@ -268,10 +269,11 @@ int run_json_mode(const Options& opt) {
     delete req;
 
     if (mode != "keyword" && mode != "semantic" && mode != "hybrid" &&
-        mode != "graph" && mode != "autocomplete") {
+        mode != "graph" && mode != "autocomplete" && mode != "weakness" &&
+        mode != "revision") {
         emit_json_error("bad_request",
-                        "mode must be keyword|semantic|hybrid|graph|autocomplete, "
-                        "got '" + mode + "'");
+                        "mode must be keyword|semantic|hybrid|graph|autocomplete|"
+                        "weakness|revision, got '" + mode + "'");
         return 1;
     }
     if ((mode == "semantic" || mode == "hybrid") && !has_embedding) {
@@ -343,6 +345,75 @@ int run_json_mode(const Options& opt) {
             out += "}";
             log_query(opt, mode, course, timer.elapsed_ms(), 0,
                       graph_from + (graph_to.empty() ? "" : " -> " + graph_to));
+            std::cout << out << std::endl;
+            return 0;
+        }
+        if (mode == "weakness") {
+            Vec<madad::TopicScore> scores =
+                madad::topic_scores(loaded.index.chunks, loaded.quizzes);
+            Vec<madad::TopicScore> weakest =
+                madad::weakest_topics(scores, static_cast<size_t>(k));
+            std::string out = "{\"ok\":true,\"mode\":\"weakness\",\"topics\":[";
+            for (size_t i = 0; i < scores.size(); ++i) {
+                if (i) out += ",";
+                char avg[32];
+                std::snprintf(avg, sizeof(avg), "%.3f", scores[i].average);
+                out += "{\"topic\":\"" + madad::json_escape(scores[i].topic) +
+                       "\",\"average\":" + avg + ",\"samples\":" +
+                       std::to_string(scores[i].samples) + "}";
+            }
+            out += "],\"weakest\":[";
+            for (size_t i = 0; i < weakest.size(); ++i) {
+                if (i) out += ",";
+                out += "\"" + madad::json_escape(weakest[i].topic) + "\"";
+            }
+            out += "]}";
+            std::cout << out << std::endl;
+            return 0;
+        }
+        if (mode == "revision") {
+            madad::RevisionPack pack = madad::build_revision_pack(
+                loaded.index.chunks, loaded.quizzes, loaded.graph, loaded.keyword);
+            std::string out = "{\"ok\":true,\"mode\":\"revision\",\"upcoming\":[";
+            for (size_t i = 0; i < pack.upcoming.size(); ++i) {
+                if (i) out += ",";
+                const madad::Assessment& a = pack.upcoming[i];
+                out += "{\"assessment_id\":\"" + madad::json_escape(a.assessment_id) +
+                       "\",\"title\":\"" + madad::json_escape(a.title) +
+                       "\",\"type\":\"" + madad::json_escape(a.type) +
+                       "\",\"date\":\"" + madad::json_escape(a.date) + "\"}";
+            }
+            out += "],\"weak_topics\":[";
+            for (size_t i = 0; i < pack.weak_topics.size(); ++i) {
+                if (i) out += ",";
+                char avg[32];
+                std::snprintf(avg, sizeof(avg), "%.3f", pack.weak_topics[i].average);
+                out += "{\"topic\":\"" + madad::json_escape(pack.weak_topics[i].topic) +
+                       "\",\"average\":" + avg + "}";
+            }
+            out += "],\"related_topics\":[";
+            for (size_t i = 0; i < pack.related_topics.size(); ++i) {
+                if (i) out += ",";
+                out += "\"" + madad::json_escape(pack.related_topics[i]) + "\"";
+            }
+            auto append_chunks = [&](const Vec<madad::RevisionChunk>& list) {
+                for (size_t i = 0; i < list.size(); ++i) {
+                    if (i) out += ",";
+                    const ChunkRecord& c = loaded.index.chunks[list[i].chunk_index];
+                    Vec<std::string> terms;
+                    madad::tokenize(list[i].topic, terms);
+                    out += "{\"topic\":\"" + madad::json_escape(list[i].topic) + "\",";
+                    std::string entry;
+                    append_result_json(entry, c, 0.0,
+                                       madad::make_snippet(c.text, terms));
+                    out += entry.substr(1);  // merge into the same object
+                }
+            };
+            out += "],\"slides\":[";
+            append_chunks(pack.slides);
+            out += "],\"questions\":[";
+            append_chunks(pack.questions);
+            out += "]}";
             std::cout << out << std::endl;
             return 0;
         }
@@ -447,6 +518,9 @@ void print_help() {
         "  k <n>              number of results\n"
         "  suggest <prefix>   autocomplete a 3+ character prefix\n"
         "  quizzes            list recorded assessments with marks\n"
+        "  weakness           per-topic averages and weakest topics\n"
+        "  upcoming           registered assessments, soonest first\n"
+        "  revision           revision pack for the weakest topics\n"
         "  filter <type|off>  restrict results to one doc type\n"
         "  ingest <folder> <course>  run Brain ingestion, then load the course\n"
         "  topics             list the course's concept-graph topics\n"
@@ -565,6 +639,75 @@ int run_interactive(const Options& opt) {
                               << a.marks_obtained << "/" << a.marks_total << "  "
                               << a.source_file << " ("
                               << a.question_chunk_ids.size() << " questions)\n";
+                }
+            }
+        } else if (line == "weakness" || line == "upcoming" || line == "revision") {
+            if (!loaded.ready) {
+                std::cout << "no course loaded — 'use <course>' first\n";
+            } else if (line == "weakness") {
+                Vec<madad::TopicScore> scores =
+                    madad::topic_scores(loaded.index.chunks, loaded.quizzes);
+                if (scores.empty())
+                    std::cout << "no scored topics yet — record marks with "
+                              << "`python -m brain add-quiz` (questions must be "
+                              << "topic-tagged)\n";
+                for (size_t i = 0; i < scores.size(); ++i)
+                    std::printf("  %-24s %.0f%%  (%u assessment%s)\n",
+                                scores[i].topic.c_str(), scores[i].average * 100,
+                                scores[i].samples,
+                                scores[i].samples == 1 ? "" : "s");
+            } else if (line == "upcoming") {
+                Vec<madad::Assessment> next =
+                    madad::upcoming_assessments(loaded.quizzes);
+                if (next.empty())
+                    std::cout << "nothing registered — "
+                              << "`python -m brain register-assessment`\n";
+                for (size_t i = 0; i < next.size(); ++i)
+                    std::cout << "  " << next[i].date << "  " << next[i].type
+                              << "  " << (next[i].title.empty()
+                                              ? next[i].assessment_id
+                                              : next[i].title) << "\n";
+            } else {
+                madad::RevisionPack pack = madad::build_revision_pack(
+                    loaded.index.chunks, loaded.quizzes, loaded.graph,
+                    loaded.keyword);
+                if (pack.weak_topics.empty()) {
+                    std::cout << "no weak topics yet — revision packs need "
+                              << "marked assessments with tagged questions\n";
+                } else {
+                    if (!pack.upcoming.empty())
+                        std::cout << "preparing for: " << pack.upcoming[0].date
+                                  << " " << (pack.upcoming[0].title.empty()
+                                                 ? pack.upcoming[0].type
+                                                 : pack.upcoming[0].title) << "\n";
+                    std::cout << "weakest topics:\n";
+                    for (size_t i = 0; i < pack.weak_topics.size(); ++i)
+                        std::printf("  %-24s %.0f%%\n",
+                                    pack.weak_topics[i].topic.c_str(),
+                                    pack.weak_topics[i].average * 100);
+                    if (!pack.related_topics.empty()) {
+                        std::cout << "related topics:";
+                        for (size_t i = 0; i < pack.related_topics.size(); ++i)
+                            std::cout << (i ? ", " : " ") << pack.related_topics[i];
+                        std::cout << "\n";
+                    }
+                    std::cout << "revise these:\n";
+                    for (size_t i = 0; i < pack.slides.size(); ++i) {
+                        const ChunkRecord& c =
+                            loaded.index.chunks[pack.slides[i].chunk_index];
+                        std::cout << "  [" << pack.slides[i].topic << "] "
+                                  << c.source_file << " (" << c.page_or_slide
+                                  << ")\n";
+                    }
+                    std::cout << "past questions to retry:\n";
+                    if (pack.questions.empty()) std::cout << "  (none tagged yet)\n";
+                    for (size_t i = 0; i < pack.questions.size(); ++i) {
+                        const ChunkRecord& c =
+                            loaded.index.chunks[pack.questions[i].chunk_index];
+                        std::cout << "  [" << pack.questions[i].topic << "] "
+                                  << c.source_file << " (" << c.page_or_slide
+                                  << ")\n";
+                    }
                 }
             }
         } else if (line.compare(0, 7, "filter ") == 0) {

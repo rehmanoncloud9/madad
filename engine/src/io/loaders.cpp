@@ -271,9 +271,14 @@ Vec<Assessment> load_quizzes(const std::string& path) {
         const JsonValue* a = list->items()[i];
         Assessment out;
         out.assessment_id = a->getString("assessment_id");
+        out.title = a->getString("title");
         out.type = a->getString("type");
         out.date = a->getString("date");
-        out.marks_obtained = a->getNumber("marks_obtained");
+        // marks_obtained: null (or absent) marks a registered upcoming
+        // assessment (contract A.6).
+        const JsonValue* obtained = a->get("marks_obtained");
+        out.has_marks = obtained && obtained->type() == JsonValue::Number;
+        if (out.has_marks) out.marks_obtained = obtained->asNumber();
         out.marks_total = a->getNumber("marks_total");
         out.source_file = a->getString("source_file");
         const JsonValue* ids = a->get("question_chunk_ids");
