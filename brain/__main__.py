@@ -186,6 +186,30 @@ def cmd_add_quiz(args) -> int:
     return 0
 
 
+def cmd_ask(args) -> int:
+    from .ask import AskError, ask
+
+    if args.dev_hash_embedder:
+        from .features import HashEmbedder
+        print("WARNING: dev/test hash embedder — meaningless vectors",
+              file=sys.stderr)
+        embedder = HashEmbedder()
+    else:
+        from .features import SentenceTransformerEmbedder
+        embedder = SentenceTransformerEmbedder()
+    try:
+        result = ask(args.question, args.course, k=args.k, model=args.model,
+                     data_dir=args.data_dir, embedder=embedder)
+    except AskError as e:
+        print(f"Ask Mode: {e}", file=sys.stderr)
+        return 1
+    print(result["answer"])
+    print("\nSources (retrieved by the Engine):")
+    for i, s in enumerate(result["sources"], start=1):
+        print(f"  [{i}] {s['source_file']} ({s['page_or_slide']})")
+    return 0
+
+
 def cmd_register(args) -> int:
     from .quizzes import register_assessment
 
@@ -315,6 +339,18 @@ def main(argv=None) -> int:
     p_addq.add_argument("--marks-total", type=float, required=True)
     p_addq.add_argument("--data-dir", default="data")
     p_addq.set_defaults(func=cmd_add_quiz)
+
+    p_ask = sub.add_parser("ask",
+                           help="ask a question answered from retrieved sources "
+                                "(needs Ollama; optional bonus layer)")
+    p_ask.add_argument("question")
+    p_ask.add_argument("--course", required=True)
+    p_ask.add_argument("-k", type=int, default=5)
+    p_ask.add_argument("--model", default="llama3.2")
+    p_ask.add_argument("--data-dir", default="data")
+    p_ask.add_argument("--dev-hash-embedder", action="store_true",
+                       help="TEST ONLY: model-free deterministic embedder")
+    p_ask.set_defaults(func=cmd_ask)
 
     p_reg = sub.add_parser("register-assessment",
                            help="register an upcoming assessment (no marks yet)")
