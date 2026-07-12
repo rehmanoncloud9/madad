@@ -96,10 +96,12 @@ uint32_t peek_embedding_checksum(const std::string& path);
 // chunk file and are searchable like any other chunk.
 struct Assessment {
     std::string assessment_id;
+    std::string title;  // optional; used by upcoming assessments
     std::string type;   // quiz | midterm | final | past_paper | assignment
     std::string date;
     double marks_obtained = 0;
     double marks_total = 0;
+    bool has_marks = false;  // false = registered upcoming assessment
     std::string source_file;
     Vec<std::string> question_chunk_ids;
 };
