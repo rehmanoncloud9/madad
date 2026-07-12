@@ -37,7 +37,7 @@ def _full_texts(course: str, data_dir: str, chunk_ids: list) -> dict:
             if c.chunk_id in wanted}
 
 
-def _ollama_generate(prompt: str, model: str, timeout: float = 120.0) -> str:
+def _ollama_generate(prompt: str, model: str, timeout: float = 300.0) -> str:
     body = json.dumps({"model": model, "prompt": prompt,
                        "stream": False}).encode("utf-8")
     request = urllib.request.Request(
@@ -51,6 +51,11 @@ def _ollama_generate(prompt: str, model: str, timeout: float = 120.0) -> str:
             f"Ollama is not reachable at {OLLAMA_URL} ({e.reason}). Ask Mode is "
             f"optional — start Ollama (`ollama serve`, `ollama pull {model}`) "
             f"or just use search.") from e
+    except OSError as e:  # socket timeout while the model loads/generates
+        raise AskError(
+            f"Ollama did not answer within {timeout:.0f}s ({e}). Large models "
+            f"load slowly on first use — try again, or use a smaller model "
+            f"(--model).") from e
 
 
 def ask(question: str, course: str, k: int = 5, model: str = DEFAULT_MODEL,
