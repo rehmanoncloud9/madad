@@ -72,6 +72,34 @@ def add_quiz(data_dir: str, course_id: str, source_file: str, quiz_type: str,
         "topic_scores": {},
     }
 
+    _replace_entry(data_dir, course_id, entry)
+    return entry
+
+
+def register_assessment(data_dir: str, course_id: str, title: str,
+                        quiz_type: str, date: str) -> dict:
+    """Register an upcoming assessment (contract A.6: marks_obtained null).
+    Recording real marks later with add_quiz replaces it (same id)."""
+    if quiz_type not in ASSESSMENT_TYPES:
+        raise InterfaceFileError(
+            f"type must be one of {', '.join(ASSESSMENT_TYPES)}, got {quiz_type!r}")
+    entry = {
+        "assessment_id": f"{course_id}:{title}",
+        "title": title,
+        "course_id": course_id,
+        "type": quiz_type,
+        "date": date,
+        "marks_obtained": None,
+        "marks_total": 0,
+        "source_file": "",
+        "question_chunk_ids": [],
+        "topic_scores": {},
+    }
+    _replace_entry(data_dir, course_id, entry)
+    return entry
+
+
+def _replace_entry(data_dir: str, course_id: str, entry: dict) -> None:
     assessments = read_quizzes(data_dir, course_id)
     assessments = [a for a in assessments
                    if a.get("assessment_id") != entry["assessment_id"]]
@@ -81,4 +109,3 @@ def add_quiz(data_dir: str, course_id: str, source_file: str, quiz_type: str,
     payload = json.dumps({"assessments": assessments}, ensure_ascii=False,
                          indent=1).encode("utf-8")
     write_json_family(_quiz_path(data_dir, course_id), payload, "quiz")
-    return entry

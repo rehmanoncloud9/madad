@@ -186,6 +186,20 @@ def cmd_add_quiz(args) -> int:
     return 0
 
 
+def cmd_register(args) -> int:
+    from .quizzes import register_assessment
+
+    try:
+        entry = register_assessment(args.data_dir, args.course, args.title,
+                                    args.type, args.date)
+    except InterfaceFileError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"registered {entry['assessment_id']} on {entry['date']} — "
+          f"the Engine's 'revision' command now targets it")
+    return 0
+
+
 def cmd_quizzes(args) -> int:
     from .quizzes import read_quizzes
 
@@ -301,6 +315,16 @@ def main(argv=None) -> int:
     p_addq.add_argument("--marks-total", type=float, required=True)
     p_addq.add_argument("--data-dir", default="data")
     p_addq.set_defaults(func=cmd_add_quiz)
+
+    p_reg = sub.add_parser("register-assessment",
+                           help="register an upcoming assessment (no marks yet)")
+    p_reg.add_argument("title")
+    p_reg.add_argument("--course", required=True)
+    p_reg.add_argument("--type", default="quiz",
+                       choices=["quiz", "midterm", "final", "past_paper", "assignment"])
+    p_reg.add_argument("--date", required=True, help="YYYY-MM-DD")
+    p_reg.add_argument("--data-dir", default="data")
+    p_reg.set_defaults(func=cmd_register)
 
     p_quizzes = sub.add_parser("quizzes", help="list recorded assessments")
     p_quizzes.add_argument("--course", required=True)
