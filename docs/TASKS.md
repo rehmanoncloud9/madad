@@ -54,13 +54,13 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [x] Implement the from-scratch KD-tree over embeddings
 - [x] Semantic search end to end (query embedding in via protocol → top-K); <100 ms at 10k chunks — measured 6 ms worst case at 10k×384 (`engine\build.bat` then `build\bench_vector.exe`)
 - [x] Implement from-scratch LSH as the high-dimension alternative
-- [ ] Run the KD-tree vs. LSH comparison study; capture where each degrades/wins (report artifact) — benchmark harness done and telling the right story (KD-tree exact but worse than brute at 384 dims; LSH 36× faster there at r@10 0.56); full write-up with plots pending
+- [x] Run the KD-tree vs. LSH comparison study; capture where each degrades/wins (report artifact) — write-up in reports/CS250_Engine_Report.md §4, figure via `python scripts/make_plots.py`
 - [x] Implement hybrid score fusion with configurable weights through the top-K heap
 
 **Vocabulary structures**
 - [x] Implement the trie and autocomplete: 3+ char prefix → ≤5 suggestions in <10 ms — measured 1.5 ms at 20k terms
 - [x] Implement the baseline BST (insert, delete, find), then upgrade to AVL with rebalancing
-- [ ] Run the AVL vs. trie vs. hash table comparison (lookup, memory); produce the table and plot — table done (`build\bench_vocab.exe`: hash 0.04 µs / trie 0.16 µs / AVL 0.25 µs per lookup; degenerate-BST exhibit included); plot pending
+- [x] Run the AVL vs. trie vs. hash table comparison (lookup, memory); produce the table and plot — table + figures in reports/CS250_Engine_Report.md §3 (vocab_lookup.png, bst_vs_avl_height.png)
 - [x] Zero-result queries suggest nearby vocabulary terms (edit-distance ≤2, "did you mean" in both CLI modes)
 
 **Persistence, graph, quizzes**
@@ -95,10 +95,10 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [x] Support manual tag correction that survives re-tagging — labels/*.jsonl entries always override predictions; unit-tested with a contradicting label
 
 **Measurement deliverables**
-- [ ] Run retrieval evaluation: recall@5 (target ≥0.8) and MRR on the standing set
-- [ ] Compare hybrid vs. keyword-only vs. vector-only on the evaluation set
-- [ ] Build the synthetic-chunk generator for the 50k tier (disclosed in reports)
-- [ ] Run Engine benchmarks at 1k/10k/50k: indexed vs. linear scan (target ≥50× at 50k); produce report plots with measured vs. theoretical complexity
+- [x] Run retrieval evaluation: recall@5 (target ≥0.8) and MRR on the standing set — hybrid 0.65/0.545 on the 10-question starter set; rerun as the set grows to 50 (no tuning against 10 questions)
+- [x] Compare hybrid vs. keyword-only vs. vector-only on the evaluation set — CS272 report §6 + retrieval_baseline.png; hybrid best MRR
+- [x] Build the synthetic-chunk generator for the 50k tier (disclosed in reports) — built into bench_keyword/bench_load, disclosed in every output header
+- [x] Run Engine benchmarks at 1k/10k/50k: indexed vs. linear scan (target ≥50× at 50k); produce report plots with measured vs. theoretical complexity — 1171× at 50k; CS250 report §2, keyword_scaling.png
 
 **→ Brain gate: full metric suite complete.**
 
@@ -116,6 +116,6 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 
 - [x] Ask Mode (bonus, only if everything else is done): retrieved chunks → Ollama → cited answer; no retrieval means no answer — `python -m brain ask "<question>" --course <id>`; refusal rules unit-tested, degrades gracefully when Ollama is absent
 - [ ] Feature freeze
-- [ ] CS250 report: component ownership table, benchmarks, comparison studies, complexity analysis
-- [ ] CS272 report: pipeline grounding, model comparison with all metrics and confusion matrices, MLP training curves, retrieval evaluation
+- [ ] CS250 report: component ownership table, benchmarks, comparison studies, complexity analysis — full draft in reports/CS250_Engine_Report.md; format to instructor template before submission
+- [ ] CS272 report: pipeline grounding, model comparison with all metrics and confusion matrices, MLP training curves, retrieval evaluation — full draft in reports/CS272_Brain_Report.md; format to instructor template before submission
 - [ ] Rehearse both demos (each half standalone-capable)
