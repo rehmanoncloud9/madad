@@ -121,6 +121,21 @@ class TestIngestEndToEnd(unittest.TestCase):
         courses = read_registry(os.path.join(self.data, "registry.json"))
         self.assertEqual(list(courses), ["DBS"])  # replaced, not duplicated
 
+    def test_reingest_preserves_user_authored_files(self):
+        from brain.quizzes import add_quiz, read_quizzes
+
+        self.ingest()
+        add_quiz(self.data, "DBS", "quiz_one.txt", "quiz", "2026-07-01", 7, 10)
+        graph_path = os.path.join(self.data, "courses", "DBS", "concept_graph.json")
+        with open(graph_path, "w", encoding="utf-8") as f:
+            f.write("{}")  # stand-in for hand-written prerequisite edges
+
+        self.ingest()  # replaces generated data...
+        quizzes = read_quizzes(self.data, "DBS")
+        self.assertEqual(len(quizzes), 1)  # ...but never the user's quiz marks
+        self.assertEqual(quizzes[0]["marks_obtained"], 7)
+        self.assertTrue(os.path.exists(graph_path))
+
 
 if __name__ == "__main__":
     unittest.main()
