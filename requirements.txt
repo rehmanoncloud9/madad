@@ -9,3 +9,7 @@ Pillow>=10.0
 numpy>=1.26
 scikit-learn>=1.4
 sentence-transformers>=3.0
+# GUI thin shell (P1)
+streamlit>=1.40
+# Report figures only (scripts/make_plots.py)
+matplotlib>=3.9
