@@ -1,0 +1,7 @@
+{
+  "question": "which combinational circuit adds three input bits and what are its outputs",
+  "course": "DLD",
+  "expected_chunk_ids": ["dd1c71715206c1ce", "192cb9a7ef36cd04"],
+  "expected_document": "Lectures\\2 March - 8 March\\Chapter 4\\Chapter 4.pdf",
+  "expected_topic": "combinational-circuits"
+}

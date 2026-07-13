@@ -1,0 +1,7 @@
+{
+  "question": "state bayes theorem for mutually exclusive events that cover the sample space",
+  "course": "PS",
+  "expected_chunk_ids": ["0e74396edbba1456", "d4c586d222cd860b"],
+  "expected_document": "Richard A. Johnson_2018.pdf",
+  "expected_topic": "probability"
+}

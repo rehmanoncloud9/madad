@@ -1,0 +1,7 @@
+{
+  "question": "what does the mean value theorem say about the slope of the secant line",
+  "course": "Calculus",
+  "expected_chunk_ids": ["15e4c42ce26efb0a", "e58cc0d3c6b012fa", "8e02e28f8ff1e642", "84f2510645bb2fa5"],
+  "expected_document": "8 September - 14 September\\Book-Thomas Calculus (14th Edition)\\Book-Thomas Calculus (14th Edition).Pdf",
+  "expected_topic": "differentiation"
+}

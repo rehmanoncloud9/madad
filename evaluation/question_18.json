@@ -1,0 +1,7 @@
+{
+  "question": "how do I implement a boolean function using a 2-to-1 multiplexer",
+  "course": "DLD",
+  "expected_chunk_ids": ["7bab6254c1e92bc3", "f719cf03e7a7e764", "25aadcef86dcb53b"],
+  "expected_document": "Lectures\\9 March - 15 March\\DLD Practice Assignment No-4 Spring 2026\\DLD Practice Assignment No-4 Spring 2026.pdf",
+  "expected_topic": "combinational-circuits"
+}

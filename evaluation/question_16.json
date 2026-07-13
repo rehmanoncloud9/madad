@@ -1,0 +1,7 @@
+{
+  "question": "when does an object become eligible for garbage collection in java",
+  "course": "OOP",
+  "expected_chunk_ids": ["c2856665f3e8c394", "7bcc95b2dbb38fad", "dc39aed7f19b3471", "213d341c0bc05ce3"],
+  "expected_document": "(How to Program) Paul Deitel, Harvey Deitel-Java How to Program, Early Objects-Pearson Education (2015) copy.pdf",
+  "expected_topic": "memory-management"
+}
