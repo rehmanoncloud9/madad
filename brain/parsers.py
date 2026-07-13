@@ -112,6 +112,20 @@ def parse_docx(path: str) -> list:
         raise ParseFailure(f"DOCX parse error: {e}") from e
 
 
+def _find_tesseract(pytesseract) -> None:
+    """Point pytesseract at a standard Windows install when the binary is not
+    on PATH (the UB-Mannheim installer does not add itself to PATH)."""
+    import shutil
+    if shutil.which(pytesseract.pytesseract.tesseract_cmd):
+        return
+    for base in (os.environ.get("ProgramFiles", r"C:\Program Files"),
+                 os.environ.get("LOCALAPPDATA", "")):
+        candidate = os.path.join(base, "Tesseract-OCR", "tesseract.exe")
+        if base and os.path.exists(candidate):
+            pytesseract.pytesseract.tesseract_cmd = candidate
+            return
+
+
 def parse_image(path: str) -> list:
     """OCR a standalone image (typed/printed text only). Confidence is the mean
     of Tesseract's word confidences; low values flag the chunk."""
@@ -120,6 +134,7 @@ def parse_image(path: str) -> list:
         from PIL import Image
     except ImportError as e:
         raise ParseFailure(f"OCR dependencies missing (pytesseract/Pillow): {e}") from e
+    _find_tesseract(pytesseract)
     try:
         img = Image.open(path)
         data = pytesseract.image_to_data(img, output_type=pytesseract.Output.DICT)
