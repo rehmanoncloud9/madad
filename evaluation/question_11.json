@@ -1,0 +1,7 @@
+{
+  "question": "what are the steps to draw a hasse diagram for a partial order",
+  "course": "DiscreteMath",
+  "expected_chunk_ids": ["e14ca46836ac99c6", "129348baa231f37e", "789b0523884667dd", "09b0a6e93b417f22"],
+  "expected_document": "1 December - 7 December\\DM Lecture 32\\DM Lecture 12-1(CS15).pptx",
+  "expected_topic": "partial-orders"
+}

@@ -1,0 +1,7 @@
+{
+  "question": "how does the second derivative test classify a critical point as a saddle point",
+  "course": "MVC",
+  "expected_chunk_ids": ["94f77743f4608a34", "360f5ec521aad199", "7988eefd42b3b2af", "ff4c9dc8a45dae50"],
+  "expected_document": "Lectures\\CalculusVolume3.pdf",
+  "expected_topic": "optimization"
+}

@@ -1,0 +1,7 @@
+{
+  "question": "when does a connected graph have an euler circuit",
+  "course": "DiscreteMath",
+  "expected_chunk_ids": ["a859793100733334", "67caef51b92581d4", "2412bc23cf621691", "94623abb7a02f81b", "6f56cab6a67b3339", "905b988459cd5712", "e894f2a567b502f5"],
+  "expected_document": "8 September - 14 September\\Rosens DM\\Discrete Mathematics and Its Ap___ns 7th Edition - Rosen (1).pdf",
+  "expected_topic": "graph-theory"
+}
