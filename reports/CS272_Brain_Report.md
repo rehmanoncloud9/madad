@@ -2,7 +2,7 @@
 
 **Deliverable:** the Python AI half of Madad, an offline semantic study-search system. The Brain owns parsing, cleaning, chunking, feature extraction, **trained topic classifiers**, and a **from-scratch evaluation suite**; the C++ search engine is a separate CS250 deliverable. The halves share nothing but versioned interface files and a JSON subprocess protocol, and each demos standalone.
 
-**Grounding:** everything below runs on real course material — 11 courses ingested from the author's actual study folders into **39,151 chunks** (PDF, PPTX, DOCX; images fail loud pending a Tesseract install). The two classifier courses are **DBS** (Database Systems, 207 labeled chunks, 7 topics) and **OOP** (Object-Oriented Programming, 177 labeled chunks, 14 topics).
+**Grounding:** everything below runs on real course material — 11 courses ingested from the author's actual study folders into **39,000+ chunks** (PDF, PPTX, DOCX, and images via Tesseract OCR with word-confidence capture; chunks under 60 mean confidence are flagged and excluded from ranking unless explicitly requested). The two classifier courses are **DBS** (Database Systems, 207 labeled chunks, 7 topics) and **OOP** (Object-Oriented Programming, 177 labeled chunks, 14 topics).
 
 *Reproduce any number:* `python -m brain train --courses <c>` (classifiers + report), `python -m brain evaluate` (retrieval), `python scripts/make_plots.py` (all figures). Training is seeded and deterministic.
 
@@ -62,17 +62,17 @@ The MLP (scikit-learn `partial_fit` loop, per-epoch loss and train/validation ac
 
 ## 6. Retrieval evaluation (from-scratch recall@5 / MRR, real Engine in the loop)
 
-The standing evaluation set is versioned in `evaluation/` (10 starter questions authored from the real corpus, growing toward 50; each names its expected chunks, document, and topic). `python -m brain evaluate` embeds each question, drives the *actual* C++ Engine through the subprocess protocol, and scores results with the from-scratch IR metrics.
+The standing evaluation set is versioned in `evaluation/` (18 questions authored from the real corpus across 8 courses, growing toward 50; each names its expected chunks, document, and topic). `python -m brain evaluate` embeds each question, drives the *actual* C++ Engine through the subprocess protocol, and scores results with the from-scratch IR metrics.
 
 ![retrieval baseline](figures/retrieval_baseline.png)
 
 | mode | recall@5 | MRR |
 |---|---|---|
-| keyword (BM25) | 0.550 | 0.520 |
-| semantic (k-NN) | 0.650 | 0.495 |
-| **hybrid (fused)** | **0.650** | **0.545** |
+| keyword (BM25) | 0.419 | 0.451 |
+| semantic (k-NN) | 0.499 | 0.436 |
+| **hybrid (fused)** | **0.502** | **0.499** |
 
-Hybrid matches semantic recall while ranking hits higher (best MRR) — keyword and semantic modes miss *different* questions (keyword fails paraphrased questions like `question_02`; semantic fails exact-symbol questions like `question_10`), and min-max-normalized score fusion recovers some of both. The 0.8 recall target is not yet met and **no fusion tuning will be done against 10 questions** — that would be overfitting the evaluation set; the set grows first (authoring lessons are documented in `evaluation/README.md`, e.g. `question_08` shows that a single worked example in a 6,000-chunk textbook is a needle no ranker should be expected to find at k=5).
+Hybrid ties the best recall while ranking hits higher (best MRR) — keyword and semantic modes miss *different* questions (keyword fails paraphrased questions like `question_02` and `question_11`; semantic fails exact-symbol questions like `question_10`), and min-max-normalized score fusion recovers some of both. The 0.8 recall target is not yet met, and the numbers *dropped* when the set grew from 10 to 18 questions — the newer questions deliberately target large multi-thousand-chunk textbooks where many correct-but-unlisted chunks crowd out the listed ones. That is the honest reading of recall against an incomplete gold set, and it is why **no fusion tuning will be done against 18 questions** — the set grows to 50 first (authoring lessons are documented in `evaluation/README.md` and in each dated baseline in `reports/`, e.g. `question_08` shows that a single worked example in a 6,000-chunk textbook is a needle no ranker should be expected to find at k=5).
 
 ## 7. The classifier in production: auto-tagging with correction survival
 
@@ -93,4 +93,4 @@ A thin RAG demo over the retrieval system: hybrid search retrieves chunks, a loc
 | Beat the untrained baseline | — | +8.4 pts on OOP (0.806 vs 0.722) |
 | Metrics from scratch | all | accuracy, P/R/F1, confusion, recall@K, MRR — unit-tested |
 | MLP with curves | per-epoch | 120 epochs, loss + train/val accuracy recorded |
-| Retrieval eval | recall@5 ≥0.8 | 0.65 hybrid on the 10-question starter set — set must reach 50 before tuning |
+| Retrieval eval | recall@5 ≥0.8 | 0.50 hybrid on the 18-question set — set must reach 50 before tuning |

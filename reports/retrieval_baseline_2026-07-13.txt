@@ -1,0 +1,69 @@
+Evaluation: 18 questions, k=5 (target recall@5 >= 0.8)
+(questions 11-18 added 2026-07-13: harder, multi-course, full expected-chunk sets;
+run after the DBS re-ingest with OCR chunks included)
+
+  keyword: recall@5 = 0.419, MRR = 0.451
+           classes: recall 0.00, MRR 0.00 (1 q)
+           combinational-circuits: recall 0.25, MRR 0.50 (2 q)
+           counting: recall 0.00, MRR 0.00 (1 q)
+           course-overview: recall 1.00, MRR 1.00 (1 q)
+           differentiation: recall 0.12, MRR 0.12 (2 q)
+           eigenvalues: recall 1.00, MRR 0.20 (1 q)
+           graph-theory: recall 0.29, MRR 0.33 (1 q)
+           inheritance: recall 1.00, MRR 1.00 (1 q)
+           logic-minimization: recall 1.00, MRR 1.00 (1 q)
+           memory-management: recall 0.75, MRR 1.00 (1 q)
+           optimization: recall 0.38, MRR 0.67 (2 q)
+           partial-orders: recall 0.00, MRR 0.00 (1 q)
+           probability: recall 0.00, MRR 0.00 (1 q)
+           proofs: recall 0.00, MRR 0.00 (1 q)
+           sequential-circuits: recall 1.00, MRR 1.00 (1 q)
+           misses: question_01.json, question_02.json, question_04.json, question_08.json, question_11.json, question_14.json, question_18.json
+
+ semantic: recall@5 = 0.499, MRR = 0.436
+           classes: recall 0.00, MRR 0.00 (1 q)
+           combinational-circuits: recall 0.42, MRR 0.35 (2 q)
+           counting: recall 1.00, MRR 0.50 (1 q)
+           course-overview: recall 1.00, MRR 1.00 (1 q)
+           differentiation: recall 0.00, MRR 0.00 (2 q)
+           eigenvalues: recall 0.00, MRR 0.00 (1 q)
+           graph-theory: recall 0.14, MRR 0.20 (1 q)
+           inheritance: recall 1.00, MRR 1.00 (1 q)
+           logic-minimization: recall 1.00, MRR 1.00 (1 q)
+           memory-management: recall 0.75, MRR 1.00 (1 q)
+           optimization: recall 0.25, MRR 0.12 (2 q)
+           partial-orders: recall 0.75, MRR 1.00 (1 q)
+           probability: recall 0.00, MRR 0.00 (1 q)
+           proofs: recall 1.00, MRR 0.20 (1 q)
+           sequential-circuits: recall 1.00, MRR 1.00 (1 q)
+           misses: question_04.json, question_08.json, question_10.json, question_14.json, question_15.json, question_17.json
+
+   hybrid: recall@5 = 0.502, MRR = 0.499
+           classes: recall 1.00, MRR 0.20 (1 q)
+           combinational-circuits: recall 0.25, MRR 0.50 (2 q)
+           counting: recall 1.00, MRR 0.25 (1 q)
+           course-overview: recall 1.00, MRR 1.00 (1 q)
+           differentiation: recall 0.00, MRR 0.00 (2 q)
+           eigenvalues: recall 0.00, MRR 0.00 (1 q)
+           graph-theory: recall 0.29, MRR 1.00 (1 q)
+           inheritance: recall 1.00, MRR 1.00 (1 q)
+           logic-minimization: recall 1.00, MRR 1.00 (1 q)
+           memory-management: recall 0.75, MRR 1.00 (1 q)
+           optimization: recall 0.38, MRR 0.60 (2 q)
+           partial-orders: recall 0.75, MRR 0.33 (1 q)
+           probability: recall 0.00, MRR 0.00 (1 q)
+           proofs: recall 0.00, MRR 0.00 (1 q)
+           sequential-circuits: recall 1.00, MRR 1.00 (1 q)
+           misses: question_02.json, question_08.json, question_10.json, question_14.json, question_15.json, question_18.json
+
+Authoring observations from this round:
+- question_14 (Bayes, PS) misses in all modes: the two expected chunks sit in a
+  1,000-page statistics book among ~90 "Poisson/probability" chunks — keyword
+  terms are generic ("theorem", "events") and the book's OCR-era ligatures
+  ("calledBayes") hurt keyword matching. Good stress case, keep it.
+- question_15/17 (MVT secant, saddle points): semantic misses because Thomas
+  Calculus discusses the theorem across many near-duplicate chunks — candidates
+  that are correct-but-unlisted crowd out the listed ones. Lesson reinforced:
+  list every acceptable chunk, or expect understated recall on textbook topics.
+- hybrid still has the best MRR (0.499) and ties best recall: fusion keeps
+  rescuing questions where exactly one mode works (q01 classes, q05 counting).
