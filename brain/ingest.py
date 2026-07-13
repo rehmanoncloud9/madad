@@ -189,6 +189,13 @@ def ingest_folder(folder: str, course_id: str, semester: str, data_dir: str,
         write_embedding_file(os.path.join(tmp_dir, "embeddings.bin"), embeddings)
         write_tfidf_vocab(os.path.join(tmp_dir, "tfidf_vocab.json"),
                           build_tfidf_vocab([c.text for c in chunks]))
+        # User-authored files are not ingestion's to destroy: quiz marks and
+        # manual graph edges survive re-ingestion (chunk IDs are stable for
+        # unchanged content, so their references stay valid).
+        for keep in ("quizzes.json", "concept_graph.json"):
+            src = os.path.join(final_dir, keep)
+            if os.path.exists(src):
+                shutil.copy2(src, os.path.join(tmp_dir, keep))
         if os.path.exists(final_dir):
             shutil.rmtree(final_dir)
         os.rename(tmp_dir, final_dir)
