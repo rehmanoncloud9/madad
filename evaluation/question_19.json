@@ -1,0 +1,7 @@
+{
+  "question": "why is star topology preferred in most networks",
+  "course": "ICT",
+  "expected_chunk_ids": ["4d2ce1f2f44e050a", "dbaf04035c23cefd", "76e67d71b9a99f59", "4ecedb1d9b3d2d29", "a47f7bd90febfa70"],
+  "expected_document": "LECTURE 10 AND 11 ICT.pdf",
+  "expected_topic": "networking"
+}

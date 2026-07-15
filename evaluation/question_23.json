@@ -1,0 +1,7 @@
+{
+  "question": "what does the central limit theorem say about the distribution of the sample mean",
+  "course": "PS",
+  "expected_chunk_ids": ["7baf9aa99164f6a9", "63cffa60e41990ce", "5b9087f1474bfce0", "e983886880a0ea1e"],
+  "expected_document": "Richard A. Johnson_2018.pdf",
+  "expected_topic": "sampling-distributions"
+}
