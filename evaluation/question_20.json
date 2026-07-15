@@ -1,0 +1,7 @@
+{
+  "question": "what does the row echelon form tell you about the solutions of a linear system",
+  "course": "LinearAlgebra",
+  "expected_chunk_ids": ["7c3c2eeecd74f727", "35cb4d9216e7382e"],
+  "expected_document": "Books\\10th Edt. Advanced Engineering Mathematics.pdf",
+  "expected_topic": "linear-systems"
+}

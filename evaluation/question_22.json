@@ -1,0 +1,7 @@
+{
+  "question": "how does lhopitals rule evaluate indeterminate forms of type 0/0",
+  "course": "Calculus",
+  "expected_chunk_ids": ["cbbe30c9c7ee7429", "c4eac33c1090abce", "0d9c3a9547038119", "bd1116f44fdc94e0", "ad83932ec7f7aee5"],
+  "expected_document": "8 December - 14 December\\Calculus Early Transcendentals, 10th Edition\\Calculus Early Transcendentals, 10th Edition.pdf",
+  "expected_topic": "limits"
+}

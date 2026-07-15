@@ -1,0 +1,7 @@
+{
+  "question": "how does the inductive step differ in a proof by strong induction",
+  "course": "DiscreteMath",
+  "expected_chunk_ids": ["ded450c4dde3bab7", "4da028cc36a83c86", "4788a140b478fbfe", "60ca0b8776409cff"],
+  "expected_document": "8 September - 14 September\\Rosens DM\\Discrete Mathematics and Its Ap___ns 7th Edition - Rosen (1).pdf",
+  "expected_topic": "induction"
+}
