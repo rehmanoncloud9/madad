@@ -42,15 +42,59 @@ def parse_pdf(path: str) -> list:
             if text.strip():
                 units.append(ParsedUnit(page_or_slide=f"page {i}", text=text))
             else:
-                # Image-only page: needs OCR (wired in ocr_pdf_page during
-                # Phase 2 OCR work); surfaced so nothing disappears silently.
-                units.append(ParsedUnit(page_or_slide=f"page {i}", text="",
-                                        ocr_confidence=None))
+                # Image-only page (scanned pages are usually one full-page
+                # image): OCR its embedded images. Text stays empty when OCR
+                # is unavailable or finds nothing — the ingest report then
+                # surfaces the file as "no extractable text (may need OCR)".
+                units.append(_ocr_pdf_page(page, i))
         return units
     except ParseFailure:
         raise
     except Exception as e:
         raise ParseFailure(f"PDF parse error: {e}") from e
+
+
+def _ocr_pdf_page(page, page_no: int) -> ParsedUnit:
+    empty = ParsedUnit(page_or_slide=f"page {page_no}", text="",
+                       ocr_confidence=None)
+    try:
+        import io
+        import pytesseract
+        from PIL import Image, UnidentifiedImageError
+    except ImportError:
+        return empty  # OCR deps missing; page reported as needing OCR
+    _find_tesseract(pytesseract)
+    texts, confs = [], []
+    try:
+        for embedded in page.images:
+            try:
+                img = Image.open(io.BytesIO(embedded.data))
+            except UnidentifiedImageError:
+                continue  # unsupported embedded object; nothing to OCR
+            got = _ocr_image(pytesseract, img)
+            if got:
+                texts.append(got[0])
+                confs.append(got[1])
+    except pytesseract.TesseractNotFoundError:
+        return empty  # binary missing; page reported as needing OCR
+    if not texts:
+        return empty
+    return ParsedUnit(page_or_slide=f"page {page_no}", text=" ".join(texts),
+                      ocr_confidence=sum(confs) / len(confs))
+
+
+def _ocr_image(pytesseract, img) -> "Optional[tuple]":
+    """OCR one PIL image; (text, mean word confidence), or None if blank."""
+    data = pytesseract.image_to_data(img, output_type=pytesseract.Output.DICT)
+    words, confs = [], []
+    for word, conf in zip(data["text"], data["conf"]):
+        conf = float(conf)
+        if word.strip() and conf >= 0:
+            words.append(word)
+            confs.append(conf)
+    if not words:
+        return None
+    return " ".join(words), sum(confs) / len(confs)
 
 
 def parse_pptx(path: str) -> list:
@@ -137,23 +181,17 @@ def parse_image(path: str) -> list:
     _find_tesseract(pytesseract)
     try:
         img = Image.open(path)
-        data = pytesseract.image_to_data(img, output_type=pytesseract.Output.DICT)
+        got = _ocr_image(pytesseract, img)
     except pytesseract.TesseractNotFoundError as e:
         raise ParseFailure(
             "Tesseract binary not found — install it and ensure it is on PATH"
         ) from e
     except Exception as e:
         raise ParseFailure(f"OCR error: {e}") from e
-    words, confs = [], []
-    for word, conf in zip(data["text"], data["conf"]):
-        conf = float(conf)
-        if word.strip() and conf >= 0:
-            words.append(word)
-            confs.append(conf)
-    if not words:
+    if got is None:
         raise ParseFailure("OCR produced no text (blank or unreadable image)")
-    mean_conf = sum(confs) / len(confs)
-    return [ParsedUnit(page_or_slide="image", text=" ".join(words),
+    text, mean_conf = got
+    return [ParsedUnit(page_or_slide="image", text=text,
                        ocr_confidence=mean_conf)]
 
 
