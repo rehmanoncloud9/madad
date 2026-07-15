@@ -35,7 +35,7 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [x] Read the registry and load a selected course
 - [x] Build the CLI shell: interactive loop with course switching and stubbed query dispatch (JSON stdin/stdout mode included)
 - [x] Add DOCX parsing to Brain ingestion
-- [x] Add OCR ingestion (Tesseract) for images with confidence captured — exercised on real DBS images (46 OCR chunks); image-only PDF pages still report [EMPTY] and are the remaining piece
+- [x] Add OCR ingestion (Tesseract) for images and image-only PDF pages, with confidence captured — exercised on real DBS images + a 53-page scanned report (pages whose embedded images can't be decoded stay visible as needing OCR)
 - [x] Flag low-OCR-confidence chunks in metadata and exclude them from ranking by default; warn the user — verified end to end: conf<60 chunks excluded unless `include_flagged`, warning printed at ingest and course load
 
 ## Phase 3 — Engine Core (P0)
@@ -79,7 +79,7 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 ## Phase 4 — AI Centerpiece (Brain, parallel track)
 
 **Evaluation foundation**
-- [ ] Create the standing evaluation dataset: 50 `question_NN.json` files with question text, expected chunks, document, topic — 18 authored from the real corpus across 8 courses; 32 to go (extend as you study)
+- [ ] Create the standing evaluation dataset: 50 `question_NN.json` files with question text, expected chunks, document, topic — 23 authored from the real corpus across 10 courses; 27 to go (extend as you study)
 - [x] Implement from-scratch recall@K and MRR; evaluation script drives the real Engine via the query protocol
 - [x] One-command evaluation run with per-topic breakdown; wire it up as the weekly integration test — `python -m brain evaluate`
 - [x] Hand-label the topic seed set (≥300 items across 2 courses; background task, start early) — 384 items labeled (DBS 207 / OOP 177), versioned in labels/

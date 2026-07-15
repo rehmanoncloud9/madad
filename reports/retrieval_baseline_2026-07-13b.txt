@@ -1,0 +1,82 @@
+
+Evaluation: 23 questions, k=5 (target recall@5 >= 0.8)
+
+  keyword: recall@5 = 0.441, MRR = 0.465
+           classes: recall 0.00, MRR 0.00 (1 q)
+           combinational-circuits: recall 0.25, MRR 0.50 (2 q)
+           counting: recall 0.00, MRR 0.00 (1 q)
+           course-overview: recall 1.00, MRR 1.00 (1 q)
+           differentiation: recall 0.12, MRR 0.12 (2 q)
+           eigenvalues: recall 1.00, MRR 0.20 (1 q)
+           graph-theory: recall 0.29, MRR 0.33 (1 q)
+           induction: recall 0.75, MRR 0.50 (1 q)
+           inheritance: recall 1.00, MRR 1.00 (1 q)
+           limits: recall 0.20, MRR 0.33 (1 q)
+           linear-systems: recall 1.00, MRR 0.50 (1 q)
+           logic-minimization: recall 1.00, MRR 1.00 (1 q)
+           memory-management: recall 0.75, MRR 1.00 (1 q)
+           networking: recall 0.40, MRR 1.00 (1 q)
+           optimization: recall 0.38, MRR 0.67 (2 q)
+           partial-orders: recall 0.00, MRR 0.00 (1 q)
+           probability: recall 0.00, MRR 0.00 (1 q)
+           proofs: recall 0.00, MRR 0.00 (1 q)
+           sampling-distributions: recall 0.25, MRR 0.25 (1 q)
+           sequential-circuits: recall 1.00, MRR 1.00 (1 q)
+           misses: question_01.json, question_02.json, question_04.json, question_08.json, question_11.json, question_14.json, question_18.json
+
+ semantic: recall@5 = 0.497, MRR = 0.437
+           classes: recall 0.00, MRR 0.00 (1 q)
+           combinational-circuits: recall 0.42, MRR 0.35 (2 q)
+           counting: recall 1.00, MRR 0.50 (1 q)
+           course-overview: recall 1.00, MRR 1.00 (1 q)
+           differentiation: recall 0.00, MRR 0.00 (2 q)
+           eigenvalues: recall 0.00, MRR 0.00 (1 q)
+           graph-theory: recall 0.14, MRR 0.20 (1 q)
+           induction: recall 0.50, MRR 1.00 (1 q)
+           inheritance: recall 1.00, MRR 1.00 (1 q)
+           limits: recall 0.00, MRR 0.00 (1 q)
+           linear-systems: recall 1.00, MRR 0.50 (1 q)
+           logic-minimization: recall 1.00, MRR 1.00 (1 q)
+           memory-management: recall 0.75, MRR 1.00 (1 q)
+           networking: recall 0.20, MRR 0.20 (1 q)
+           optimization: recall 0.25, MRR 0.12 (2 q)
+           partial-orders: recall 0.75, MRR 1.00 (1 q)
+           probability: recall 0.00, MRR 0.00 (1 q)
+           proofs: recall 1.00, MRR 0.20 (1 q)
+           sampling-distributions: recall 0.75, MRR 0.50 (1 q)
+           sequential-circuits: recall 1.00, MRR 1.00 (1 q)
+           misses: question_04.json, question_08.json, question_10.json, question_14.json, question_15.json, question_17.json, question_22.json
+
+   hybrid: recall@5 = 0.475, MRR = 0.521
+           classes: recall 1.00, MRR 0.20 (1 q)
+           combinational-circuits: recall 0.25, MRR 0.50 (2 q)
+           counting: recall 1.00, MRR 0.25 (1 q)
+           course-overview: recall 1.00, MRR 1.00 (1 q)
+           differentiation: recall 0.00, MRR 0.00 (2 q)
+           eigenvalues: recall 0.00, MRR 0.00 (1 q)
+           graph-theory: recall 0.29, MRR 1.00 (1 q)
+           induction: recall 0.25, MRR 1.00 (1 q)
+           inheritance: recall 1.00, MRR 1.00 (1 q)
+           limits: recall 0.00, MRR 0.00 (1 q)
+           linear-systems: recall 1.00, MRR 1.00 (1 q)
+           logic-minimization: recall 1.00, MRR 1.00 (1 q)
+           memory-management: recall 0.75, MRR 1.00 (1 q)
+           networking: recall 0.40, MRR 0.50 (1 q)
+           optimization: recall 0.38, MRR 0.60 (2 q)
+           partial-orders: recall 0.75, MRR 0.33 (1 q)
+           probability: recall 0.00, MRR 0.00 (1 q)
+           proofs: recall 0.00, MRR 0.00 (1 q)
+           sampling-distributions: recall 0.25, MRR 0.50 (1 q)
+           sequential-circuits: recall 1.00, MRR 1.00 (1 q)
+           misses: question_02.json, question_08.json, question_10.json, question_14.json, question_15.json, question_18.json, question_22.json
+
+Authoring observations (questions 19-23 added, set now 23 across 10 courses):
+- q19 star-topology, q20 row-echelon, q21 strong-induction, q23 central-limit
+  all hit in every mode — narrow expected sets drawn from lecture files and
+  theorem-statement chunks retrieve reliably.
+- q22 (L'Hopital) inverts the usual pattern: keyword HITS it (the rule's name
+  is a rare token) while semantic/hybrid miss — the book chunk's PDF ligature
+  noise ("L'Hopital" with typographic quotes, /H11009 artifacts) degrades its
+  embedding more than its token stream.
+- hybrid keeps the best MRR (0.521); semantic edges recall (0.497 vs 0.475)
+  because fusion's keyword half drags in near-miss textbook chunks on q17/q22.
