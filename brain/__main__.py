@@ -67,10 +67,22 @@ def cmd_query(args) -> int:
             from .features import SentenceTransformerEmbedder
             embedder = SentenceTransformerEmbedder(args.model)
 
+    rerank = None
+    if args.rerank:
+        if args.mode != "hybrid":
+            print("error: --rerank needs --mode hybrid", file=sys.stderr)
+            return 1
+        from .ranking import RankingError, load_weights
+        try:
+            rerank = {"weights": load_weights(args.data_dir)}
+        except RankingError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+
     try:
         response = search(args.text, args.course, mode=args.mode, k=args.k,
                           embedder=embedder, engine_path=args.engine,
-                          data_dir=args.data_dir, ann=args.ann)
+                          data_dir=args.data_dir, ann=args.ann, rerank=rerank)
     except EngineClientError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -168,6 +180,146 @@ def cmd_evaluate(args) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 1
     print(format_report(report))
+    return 0
+
+
+def cmd_package_export(args) -> int:
+    from .packaging import PackageError, export_package
+
+    out = args.out or f"{args.course}.madad"
+    try:
+        summary = export_package(args.course, out, data_dir=args.data_dir,
+                                 author=args.author)
+    except (PackageError, InterfaceFileError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    kb = summary["bytes"] / 1024
+    print(f"exported {summary['course']} → {summary['path']} "
+          f"({summary['chunk_count']} chunks, {kb:.0f} KB)")
+    print(f"  entries: {', '.join(summary['entries'])}")
+    print("  note: quiz marks and the engine cache are personal and not "
+          "packaged")
+    return 0
+
+
+def cmd_package_import(args) -> int:
+    from .packaging import PackageError, import_package
+
+    try:
+        summary = import_package(args.package, data_dir=args.data_dir,
+                                 course_id=args.course)
+    except (PackageError, InterfaceFileError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    model = summary["embedding_model"].get("name", "unknown")
+    print(f"imported {summary['course']}: {summary['chunk_count']} chunks "
+          f"({', '.join(summary['entries'])})")
+    print(f"  embedding model: {model} — query with the same model; the "
+          f"Engine builds its index on next load")
+    return 0
+
+
+def cmd_build_signatures(args) -> int:
+    from .detection import DetectionError, build_all_signatures
+
+    courses = args.courses if args.courses else None
+    try:
+        built = build_all_signatures(data_dir=args.data_dir, courses=courses)
+    except (DetectionError, InterfaceFileError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    if not built:
+        print("no courses to sign — ingest one first")
+        return 0
+    for b in built:
+        print(f"{b['course']}: {b['terms']} terms, dim {b['dimension']}, "
+              f"aliases {', '.join(b['aliases'])}")
+    print(f"signed {len(built)} course(s) — `detect` can now place new files")
+    return 0
+
+
+def cmd_detect(args) -> int:
+    from .detection import DetectionError, detect_folder, format_detection
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    if args.dev_hash_embedder:
+        from .features import HashEmbedder
+        print("WARNING: dev/test hash embedder — meaningless vectors",
+              file=sys.stderr)
+        embedder = HashEmbedder()
+    else:
+        from .features import SentenceTransformerEmbedder
+        embedder = SentenceTransformerEmbedder(args.model)
+    try:
+        result = detect_folder(args.folder, data_dir=args.data_dir,
+                               embedder=embedder, seed=args.seed)
+    except (DetectionError, InterfaceFileError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(format_detection(result))
+    return 0
+
+
+def cmd_discover_topics(args) -> int:
+    from .discovery import (DiscoveryError, apply_proposal, discover,
+                            format_proposal, validate_against_labels)
+
+    # Snippets may still carry non-code-page characters on Windows consoles;
+    # never let printing kill a successful discovery.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    try:
+        proposal = discover(args.course, data_dir=args.data_dir, k=args.k,
+                            seed=args.seed)
+        validation = validate_against_labels(proposal, args.course)
+        print(format_proposal(proposal, validation))
+        if args.apply:
+            summary = apply_proposal(proposal, data_dir=args.data_dir)
+            print(f"applied: topics.json with {summary['topics']} topics, "
+                  f"{summary['chunks']} chunks tagged "
+                  f"({summary['manual']} manual labels kept)")
+            print("note: the Engine rebuilds its index on next load "
+                  "(chunk file changed); rename topics by editing labels/ "
+                  "and re-applying")
+    except (DiscoveryError, InterfaceFileError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_fit_ranking(args) -> int:
+    from .ranking import RankingError, fit_ranking, format_fit_report
+
+    embedder = None
+    if args.dev_hash_embedder:
+        from .features import HashEmbedder
+        print("WARNING: dev/test hash embedder — meaningless vectors",
+              file=sys.stderr)
+        embedder = HashEmbedder()
+    try:
+        report = fit_ranking(eval_dir=args.eval_dir, data_dir=args.data_dir,
+                             engine_path=args.engine, embedder=embedder,
+                             k=args.k, pool_k=args.pool_k)
+    except RankingError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(format_fit_report(report))
+    return 0
+
+
+def cmd_feedback(args) -> int:
+    from .feedback import FeedbackError, log_feedback
+
+    try:
+        entry = log_feedback(args.data_dir, args.course, args.chunk,
+                             args.signal, query=args.query or "",
+                             mode=args.mode, rank=args.rank)
+    except FeedbackError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"logged {entry['signal']} for {entry['chunk_id']} "
+          f"({entry['course']}) — feedback improves ranking over time")
     return 0
 
 
@@ -283,6 +435,9 @@ def main(argv=None) -> int:
                          choices=["keyword", "semantic", "hybrid"])
     p_query.add_argument("-k", type=int, default=5)
     p_query.add_argument("--ann", choices=["kdtree", "lsh"], default=None)
+    p_query.add_argument("--rerank", action="store_true",
+                         help="hybrid only: feature-based re-ranking with the "
+                              "fitted weights (fit-ranking) or defaults")
     p_query.add_argument("--engine", default="engine/build/madad_engine.exe")
     p_query.add_argument("--data-dir", default="data")
     p_query.add_argument("--model", default="sentence-transformers/all-MiniLM-L6-v2")
@@ -318,7 +473,7 @@ def main(argv=None) -> int:
     p_eval = sub.add_parser("evaluate",
                             help="run the standing evaluation set through the Engine")
     p_eval.add_argument("--modes", nargs="+", default=["keyword", "semantic", "hybrid"],
-                        choices=["keyword", "semantic", "hybrid"])
+                        choices=["keyword", "semantic", "hybrid", "rerank"])
     p_eval.add_argument("--eval-dir", default="evaluation")
     p_eval.add_argument("--data-dir", default="data")
     p_eval.add_argument("--engine", default="engine/build/madad_engine.exe")
@@ -326,6 +481,84 @@ def main(argv=None) -> int:
     p_eval.add_argument("--dev-hash-embedder", action="store_true",
                         help="TEST ONLY: model-free deterministic embedder")
     p_eval.set_defaults(func=cmd_evaluate)
+
+    p_pkg = sub.add_parser("package",
+                           help="export/import a portable .madad course package")
+    pkg_sub = p_pkg.add_subparsers(dest="package_command", required=True)
+    p_pkg_exp = pkg_sub.add_parser("export", help="write <course>.madad")
+    p_pkg_exp.add_argument("course")
+    p_pkg_exp.add_argument("--out", default=None,
+                           help="output path (default: <course>.madad)")
+    p_pkg_exp.add_argument("--author", default="")
+    p_pkg_exp.add_argument("--data-dir", default="data")
+    p_pkg_exp.set_defaults(func=cmd_package_export)
+    p_pkg_imp = pkg_sub.add_parser("import", help="import a .madad package")
+    p_pkg_imp.add_argument("package")
+    p_pkg_imp.add_argument("--course", default=None,
+                           help="import under a new course id (default: the "
+                                "package's own id)")
+    p_pkg_imp.add_argument("--data-dir", default="data")
+    p_pkg_imp.set_defaults(func=cmd_package_import)
+
+    p_sign = sub.add_parser("build-signatures",
+                            help="compute course detection fingerprints for "
+                                 "registered courses (needed by `detect`)")
+    p_sign.add_argument("--courses", nargs="+", default=None,
+                        help="specific courses (default: all registered)")
+    p_sign.add_argument("--data-dir", default="data")
+    p_sign.set_defaults(func=cmd_build_signatures)
+
+    p_det = sub.add_parser("detect",
+                           help="propose which course(s) a folder of files "
+                                "belongs to (no --course needed)")
+    p_det.add_argument("folder")
+    p_det.add_argument("--data-dir", default="data")
+    p_det.add_argument("--seed", type=int, default=0)
+    p_det.add_argument("--model", default="sentence-transformers/all-MiniLM-L6-v2")
+    p_det.add_argument("--dev-hash-embedder", action="store_true",
+                       help="TEST ONLY: model-free deterministic embedder")
+    p_det.set_defaults(func=cmd_detect)
+
+    p_disc = sub.add_parser("discover-topics",
+                            help="cluster a course's chunks into auto-named "
+                                 "topics (no labels needed); --apply writes "
+                                 "topics.json and tags")
+    p_disc.add_argument("--course", required=True)
+    p_disc.add_argument("-k", type=int, default=None,
+                        help="topic count (default: silhouette-selected)")
+    p_disc.add_argument("--seed", type=int, default=0)
+    p_disc.add_argument("--apply", action="store_true",
+                        help="write topics.json + chunk tags (manual labels "
+                             "always override)")
+    p_disc.add_argument("--data-dir", default="data")
+    p_disc.set_defaults(func=cmd_discover_topics)
+
+    p_fit = sub.add_parser("fit-ranking",
+                           help="fit re-ranking weights on the evaluation set "
+                                "(coordinate ascent on nDCG)")
+    p_fit.add_argument("--eval-dir", default="evaluation")
+    p_fit.add_argument("--data-dir", default="data")
+    p_fit.add_argument("--engine", default="engine/build/madad_engine.exe")
+    p_fit.add_argument("-k", type=int, default=5)
+    p_fit.add_argument("--pool-k", type=int, default=50,
+                       help="candidates fetched per question for fitting")
+    p_fit.add_argument("--dev-hash-embedder", action="store_true",
+                       help="TEST ONLY: model-free deterministic embedder")
+    p_fit.set_defaults(func=cmd_fit_ranking)
+
+    p_fb = sub.add_parser("feedback",
+                          help="log 👍/👎 on a search result (improves "
+                               "ranking over time; stays in data/personal/)")
+    p_fb.add_argument("--course", required=True)
+    p_fb.add_argument("--chunk", required=True, help="chunk_id from a result")
+    p_fb.add_argument("--signal", required=True, choices=["up", "down"])
+    p_fb.add_argument("--query", default="",
+                      help="the query that produced the result")
+    p_fb.add_argument("--mode", default="hybrid")
+    p_fb.add_argument("--rank", type=int, default=0,
+                      help="1-based rank the result was shown at")
+    p_fb.add_argument("--data-dir", default="data")
+    p_fb.set_defaults(func=cmd_feedback)
 
     p_addq = sub.add_parser("add-quiz",
                             help="record an assessment's marks and metadata")

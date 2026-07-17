@@ -82,6 +82,31 @@ course_id → { semester, index_paths, chunk_count, last_indexed, format_version
 
 Single source of truth for which courses exist and where their index files live. The Brain writes it during ingestion; the Engine reads it to load courses. Re-ingesting a course replaces its entry and files cleanly (idempotent ingestion).
 
+A registry entry may carry an optional **`signature`** (DESIGN_V2 F1): a compact fingerprint used by course detection to place new files against known courses. Brain-written and Brain-private — the Engine ignores it (forward-tolerant readers). Details in A.7.
+
+## 9. Course Package (`.madad`) — Portable Interchange (DESIGN_V2 F3)
+
+A `.madad` file is a **ZIP container** that carries one course's derived index between machines, so the expensive work (parsing, OCR, embedding, labeling) is done once. It is a Brain-side interchange format — the Engine never reads `.madad` files; import unpacks into the normal per-course layout (§8) and the Engine loads it as any other course.
+
+**Contents** (only interface files already defined above travel; the cache and personal data never do):
+
+| Entry | Source | Required |
+|---|---|---|
+| `manifest.json` | package metadata (below) | yes |
+| `chunks.jsonl` | format #1 | yes |
+| `embeddings.bin` | format #2 | yes |
+| `tfidf_vocab.json` | format #3 | if present |
+| `topics.json` | format #5 (topic list + centroids + label provenance) | if present |
+| `concept_graph.json` | format #6 (manual edges) | if present |
+
+**Never packaged:** `quizzes.json` (personal marks/attempts), `engine_index.bin` (a rebuildable cache), and anything under the personal store (`data/personal/…`). This is the privacy split by construction — course data is portable, personal data is not. Trained classifier *model files* are also excluded (pickles are an arbitrary-code-execution risk on import of an untrusted package); `topics.json` centroids carry enough for centroid-based classification, and a portable model format (ONNX) is a future addition.
+
+**Versioning & compatibility.** The manifest carries `package_format_version` and `min_reader_version`; a reader refuses a package whose `min_reader_version` exceeds its own (clear error, per the universal rule). The `embedding_model` block records the model name and **dimension** — the compatibility gate, since the packaged embeddings, index, and centroids are all in that model's space. Import as a **new** course uses the packaged embeddings as-is; re-embedding or keyword-only fallback only arise when merging into an existing course in a different embedding space (a future concern — v1 import is create-or-replace).
+
+**Copyright.** `chunks.jsonl` holds extracted text (arguably derivative of the source material); raw source files are **not** packaged by default. The manifest carries a `license` field, and sharing beyond one's own machines is the exporter's responsibility. This is documented, not enforced.
+
+Byte-level layout in A.8.
+
 ## Appendix A — Concrete Encodings (v1)
 
 Byte-level encodings both halves implement. This appendix resolves ambiguity in the formats above; it does not change them. Every file type starts at `format_version: 1`.
@@ -122,6 +147,39 @@ Little-endian throughout, fields in this exact order:
 | `fusion` | `hybrid` | `{"keyword": <w>, "semantic": <w>}` fusion weights (default 0.5/0.5) |
 | `include_flagged` | all search modes | `true` ranks low-confidence OCR chunks too (default `false`) |
 | `doc_type` | `keyword`, `semantic`, `hybrid` | Restrict results to one doc type (`lecture` \| `quiz` \| `notes` \| `past_paper` \| `handout_image`) |
+
+Additive field for hybrid re-ranking (v1, DESIGN_V2 F7): `rerank` — an
+optional object, valid only with `mode: "hybrid"` (any other mode →
+`bad_request`). When present it replaces `fusion` (which is ignored): the
+candidate pool is the union of the keyword and semantic lists, and each
+candidate is scored `Σ weight_f × feature_f` over these features, all in
+[0, 1]:
+
+| Feature | Definition |
+|---|---|
+| `bm25` | Min-max normalized BM25 within the candidate pool; 0 if absent from the keyword list |
+| `semantic` | Min-max normalized cosine within the candidate pool; 0 if absent from the semantic list |
+| `topic_match` | `\|topic_tags ∩ query_topics\| / \|query_topics\|`; 0 when `query_topics` is empty |
+| `type_prior` | Fixed table: lecture 1.0, notes 0.8, past_paper 0.6, quiz 0.5, handout_image 0.4 |
+| `ocr_conf` | 1.0 for non-OCR chunks; `ocr_confidence / 100` clamped to [0, 1] otherwise |
+| `weakness` | `1 − topic average` from quiz-derived topic scores, max over the chunk's tags; 0 with no quiz data. Only computed when its weight is nonzero (opt-in "study mode") |
+
+The `rerank` object's fields, all optional:
+
+```json
+{"weights": {"bm25": 0.4, "semantic": 0.4, "topic_match": 0.1,
+             "type_prior": 0.05, "ocr_conf": 0.05, "weakness": 0.0},
+ "query_topics": ["normalization"],
+ "explain_features": false}
+```
+
+Omitted weights take the defaults shown. `query_topics` carries the
+Brain-side query topic prediction — the Engine never classifies.
+`explain_features: true` adds a `features` object (the per-feature values
+above) to every result, so weight fitting can re-score candidates offline
+without re-querying. Weight values are the caller's business (the Brain fits
+them against the evaluation set and stores them Brain-side); the Engine only
+evaluates the linear model.
 
 Additive mode (v1): `mode: "autocomplete"` — `query_text` is a prefix (3+
 characters); the response's `suggestions` array holds up to `k` vocabulary
@@ -184,6 +242,42 @@ entry (same `assessment_id`).
 ```
 
 `index_paths` are relative to the registry file's directory. Data layout: `data/registry.json`, `data/courses/<course_id>/…` — one self-contained directory per course.
+
+**Optional `signature`** (DESIGN_V2 F1, additive): a Brain-private course fingerprint for AI course detection. Shape:
+
+```json
+{"signature": {
+   "embedding_centroid": [0.01, -0.03, ...],   
+   "embedding_dimension": 384,
+   "top_terms": {"normalization": 0.4, "schema": 0.31, ...},
+   "aliases": ["dbs", "cs220"],
+   "built_at": "<ISO 8601 UTC>"}}
+```
+
+`embedding_centroid` is the L2-normalized mean of the course's chunk embeddings (dimension recorded so a detector can refuse to compare across embedding models). `top_terms` are the course's most distinctive terms with normalized weights (lexical matching that works without embedding a candidate). `aliases` are the course id plus mined course-code tokens (e.g. `cs220`) for the heuristic first stage. The Engine never reads this; it is regenerated by the Brain (`build-signatures`) and safe to omit or drop.
+
+### A.8 Course package (`.madad`) — §9
+
+A standard ZIP archive. `manifest.json` is stored uncompressed-or-deflated like any entry; all payload entries are the **exact bytes** of the corresponding interface files (their own headers and checksums intact, per A.1/A.2). The manifest is plain JSON (no A.1 header line) and is authoritative for integrity:
+
+```json
+{"madad_package": true,
+ "package_format_version": 1,
+ "min_reader_version": 1,
+ "package_version": "1.0.0",
+ "course_id": "DBS",
+ "semester": "Spring 2026",
+ "chunk_count": 809,
+ "embedding_model": {"name": "sentence-transformers/all-MiniLM-L6-v2", "dimension": 384},
+ "author": "",
+ "license": "unspecified — sharing is the exporter's responsibility",
+ "created_at": "<ISO 8601 UTC>",
+ "includes_sources": false,
+ "entries": {"chunks.jsonl": {"crc32": 123, "bytes": 45678},
+             "embeddings.bin": {"crc32": 456, "bytes": 1244160}}}
+```
+
+Import order (fail loud, never a partial course): valid ZIP → `manifest.json` present and `madad_package: true` → `min_reader_version` ≤ reader → `package_format_version` ≤ reader → every entry's CRC32 matches the manifest → `embeddings.bin` row count equals `chunks.jsonl` line count and its dimension equals `embedding_model.dimension` (the §2 invariant) → write the course directory and registry entry atomically (temp-dir swap, like ingestion). Import into an existing `course_id` replaces it (idempotent), unless the caller passes a new id.
 
 ## Versioning Expectations
 

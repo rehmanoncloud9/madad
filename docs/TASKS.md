@@ -119,3 +119,45 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [ ] CS250 report: component ownership table, benchmarks, comparison studies, complexity analysis — full draft in reports/CS250_Engine_Report.md; format to instructor template before submission
 - [ ] CS272 report: pipeline grounding, model comparison with all metrics and confusion matrices, MLP training curves, retrieval evaluation — full draft in reports/CS272_Brain_Report.md; format to instructor template before submission
 - [ ] Rehearse both demos (each half standalone-capable)
+
+## Phase 7 — v2 Phase 1 (docs/DESIGN_V2.md)
+
+**F7 Ranking v2 + F13a feedback logging (2026-07-16)**
+- [x] Contract A.4: optional `rerank` object for hybrid mode (weights, query_topics, explain_features; feature definitions and defaults) — additive, `fusion` ignored when present
+- [x] Engine feature-based re-ranker (`retrieval/rerank.{hpp,cpp}`): union candidate pool, pool-relative min-max bm25/semantic, topic_match, type_prior, ocr_conf, opt-in weakness; deterministic tie-break; engine 0.5.0 — 11,053 checks pass
+- [x] Fixed latent `fuse()` duplicate: a chunk that was the minimum of both lists (normalized score 0) was emitted twice; membership now tracked explicitly, regression test added
+- [x] From-scratch nDCG@K in brain/metrics.py; reported by `python -m brain evaluate` alongside recall/MRR; `rerank` added as an evaluation mode
+- [x] brain/ranking.py: RRF baseline, one-fetch-per-question candidate caching via explain_features, coordinate ascent on nDCG@5, leave-one-out validation — `python -m brain fit-ranking` saves data/ranking_weights.json (Brain-private)
+- [x] F13a feedback logging: `python -m brain feedback` appends to data/personal/feedback.jsonl (never exported); Beta-smoothed quality priors ready for F13b — 63 brain tests pass
+
+**Measured (23-question set, k=5):** keyword 0.441/0.465/0.404, semantic 0.497/0.437/0.416, hybrid 0.475/0.521/0.436, rerank = hybrid exactly (recall/MRR/nDCG). Fit-set numbers on 50-deep pools: hybrid baseline nDCG 0.472, RRF 0.488, fitted 0.472 (LOO 0.437) — coordinate ascent kept the default weights.
+
+**Honest findings to act on:**
+- [ ] `topic_match` is inert until query topic prediction is wired into `fetch_candidates`/`brain query --rerank` (classifiers exist only for DBS/OOP; the eval set spans 10 courses → F2 topic discovery is the unlock)
+- [ ] RRF beat weighted fusion on the fit pools (0.488 vs 0.472) — consider RRF as an Engine fusion option once confirmed at k=5
+- [ ] 50-deep candidate pools score better than k=5 pools (0.472 vs 0.436 nDCG) — retrieve-deep-then-truncate is worth an Engine-side look
+- [ ] F13b (quality prior into the re-ranker + pairwise updates) once feedback accumulates
+
+**F2 Automatic topic discovery (2026-07-16)**
+- [x] brain/discovery.py: from-scratch PCA (power iteration + deflation), k-means++ / Lloyd's, silhouette-based k selection, c-TF-IDF cluster labels, medoid examples — no sklearn clustering/decomposition
+- [x] From-scratch ARI + NMI in brain/metrics.py (label-permutation-invariant, hand-verified degenerate cases)
+- [x] `python -m brain discover-topics --course X [--apply]`: dry-run proposal with sizes/terms/examples; --apply writes topics.json (provenance auto) + tags chunks; manual labels/<course>.jsonl always override with manual provenance; idempotent — 77 brain tests pass
+- [x] Validated against hand labels (auto-k, honest numbers): DBS k=16, silhouette 0.260, ARI 0.098 / NMI 0.406 vs 201 labels; OOP ARI 0.287 / NMI 0.529 vs 177 labels. Low ARI is the predicted granularity mismatch (16 auto clusters vs 7–10 manual topics); NMI ~0.4–0.5 = substantial shared structure. Clusters are qualitatively coherent (subqueries, triggers, ER mapping, EERD specialization split cleanly). Unlabeled Calculus (6,288 chunks) yields plausible topics (multiple-integrals/volumes, related-rates/velocity) in seconds
+- [ ] F2 follow-ups: try k near the manual topic count for the ARI comparison table; agglomerative merge of over-split clusters; optional LLM naming pass; auto-train classifiers on applied auto-labels (self-training study)
+
+**F1 AI course detection (2026-07-16)**
+- [x] Contract §8 + A.7: optional registry `signature` (normalized embedding centroid + dimension, distinctive top_terms, mined course-code aliases) — additive, Brain-private, Engine ignores it
+- [x] brain/detection.py three-stage cascade: (1) alias hit — course-code/id token in file text or path; (2) signature match — blended embedding-centroid cosine (α=0.6) + lexical distinctive-term cosine, with threshold 0.35 AND margin 0.08 gating; (3) new-course clustering reusing F2 k-means + c-TF-IDF naming. Plus semester inference (year/season from paths+text). Nothing assigned silently — every file is matched, proposed-new, or skipped-with-reason
+- [x] Cross-course alias uniqueness pruning + glyph/artifact prefix filter — removes PDF font pseudo-tokens (uni2032, bold90) and shared codes (log10); keeps real unique codes (cs220, ee221, math273, cs301)
+- [x] `python -m brain build-signatures` (persists to registry) and `python -m brain detect <folder>` (read-only proposal) — 90 brain tests pass (13 new detection tests)
+- [x] Real-data verification: signed all 12 courses; mixed folder of 5 neutrally-renamed files (2 DBS labs + 2 OOP assignments + 1 DLD lab) → **5/5 placed correctly** (DBS/OOP via content alias hits, DLD via signature 0.381). Content-based, not filename-based (names stripped to file_a…file_e)
+- [ ] F1 follow-ups: `detect --ingest` handoff needs ingest_folder to accept a file-list (ingestion is folder-based today); faculty inference; wire query-topic prediction from detection into F7 topic_match
+
+**F3 `.madad` course packages (2026-07-16)**
+- [x] Contract §9 + A.8: `.madad` = ZIP of course interface files + manifest.json (per-entry CRC32, embedding_model identity, package_format_version/min_reader_version window, license). Personal data (quizzes.json marks, engine_index.bin cache, data/personal/) never travels — privacy split by construction. Pickled classifier models excluded (ACE risk); topics.json centroids carry classification signal
+- [x] brain/packaging.py: export_package (collect required chunks/embeddings + optional tfidf/topics/graph, CRC each, atomic .tmp write) and import_package (validate ZIP → manifest → version window → per-entry CRC → row-alignment + dimension §2 invariant → atomic temp-dir swap into data/courses + registry). Fail loud and whole — no partial course. CLI `python -m brain package export|import` — 99 brain tests pass (9 new)
+- [x] Real round-trip verified: DBS → 1.26 MB .madad → imported into a **fresh empty data dir** as DBS_SHARED (809 chunks) → the **Engine loaded and correctly ranked** a keyword query (BCNF/normalization lectures). Optional entry inclusion confirmed (OOP package carries topics.json); corrupt-entry / too-new-version / dimension-mismatch / non-package all rejected loudly
+- [ ] F3 follow-ups: ONNX classifier export for portable trained models; --with-sources (raw PDFs, gated on copyright); ed25519 signing + registry (F4 community layer)
+
+**Remaining v2 Phase 1 (build order per DESIGN_V2 §23):**
+- [ ] F17a ZIP/Git/USB import adapters (small; ingest_folder + a fetch step)
