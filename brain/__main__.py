@@ -195,6 +195,22 @@ def cmd_evaluate(args) -> int:
     return 0
 
 
+def cmd_flashcards(args) -> int:
+    from .flashcards import FlashcardError, format_cards, generate_cards
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    try:
+        cards = generate_cards(args.course, data_dir=args.data_dir,
+                               max_per_topic=args.max_per_topic,
+                               mcq=not args.no_mcq, seed=args.seed)
+    except FlashcardError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(format_cards(cards))
+    return 0
+
+
 def cmd_review(args) -> int:
     from .scheduler import SchedulerError, log_review
 
@@ -586,6 +602,18 @@ def main(argv=None) -> int:
     p_eval.add_argument("--dev-hash-embedder", action="store_true",
                         help="TEST ONLY: model-free deterministic embedder")
     p_eval.set_defaults(func=cmd_evaluate)
+
+    p_cards = sub.add_parser("flashcards",
+                             help="generate cloze/definition MCQ flashcards "
+                                  "from a course's tagged chunks (no LLM "
+                                  "needed)")
+    p_cards.add_argument("--course", required=True)
+    p_cards.add_argument("--max-per-topic", type=int, default=3)
+    p_cards.add_argument("--no-mcq", action="store_true",
+                         help="plain question/answer, skip distractors")
+    p_cards.add_argument("--seed", type=int, default=0)
+    p_cards.add_argument("--data-dir", default="data")
+    p_cards.set_defaults(func=cmd_flashcards)
 
     p_review = sub.add_parser("review",
                               help="log a standalone review outcome "
