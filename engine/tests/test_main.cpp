@@ -1018,6 +1018,73 @@ static void test_prerequisite_topo_and_mst() {
     CHECK(mgraph.prerequisite_count() == 1);  // still one edge, not overwritten
 }
 
+static double pagerank_of(const ConceptGraph& g, const Vec<double>& rank,
+                          const char* topic) {
+    const Vec<std::string>& topics = g.topics();
+    for (size_t i = 0; i < topics.size(); ++i)
+        if (topics[i] == topic) return rank[i];
+    return -1.0;
+}
+
+static void test_pagerank_and_neighbors() {
+    // Hub-and-spoke: "hub" co-occurs with a/b/c/d (4 edges), each spoke only
+    // co-occurs with hub (1 edge each) — hub must rank highest by a wide
+    // margin, and total rank must still sum to ~1.0 (mass conserved).
+    Vec<ChunkRecord> chunks;
+    add_tagged_chunk(chunks, "c1", "hub", "a");
+    add_tagged_chunk(chunks, "c2", "hub", "b");
+    add_tagged_chunk(chunks, "c3", "hub", "c");
+    add_tagged_chunk(chunks, "c4", "hub", "d");
+    ConceptGraph graph;
+    graph.build_from_chunks(chunks);
+
+    Vec<double> rank = graph.pagerank();
+    CHECK(rank.size() == 5);
+    double total = 0.0;
+    for (size_t i = 0; i < rank.size(); ++i) total += rank[i];
+    CHECK(total > 0.99 && total < 1.01);  // mass conserved
+
+    double hub_rank = pagerank_of(graph, rank, "hub");
+    double a_rank = pagerank_of(graph, rank, "a");
+    CHECK(hub_rank > 0.0 && a_rank > 0.0);
+    CHECK(hub_rank > a_rank * 2.0);  // hub dominates by a wide margin
+    // Symmetric spokes rank equally (no reason for a/b/c/d to differ).
+    double b_rank = pagerank_of(graph, rank, "b");
+    CHECK(a_rank > b_rank - 1e-9 && a_rank < b_rank + 1e-9);
+
+    // A topic with real edges but an unequal split: "strong" co-occurs with
+    // hub 3x, "weak" only 1x — importance should favor the well-connected
+    // side of an asymmetric graph too (a slightly richer topology check).
+    Vec<ChunkRecord> chunks2;
+    add_tagged_chunk(chunks2, "d1", "x", "strong");
+    add_tagged_chunk(chunks2, "d2", "x", "strong");
+    add_tagged_chunk(chunks2, "d3", "x", "strong");
+    add_tagged_chunk(chunks2, "d4", "x", "weak");
+    ConceptGraph graph2;
+    graph2.build_from_chunks(chunks2);
+    Vec<double> rank2 = graph2.pagerank();
+    CHECK(pagerank_of(graph2, rank2, "strong") >
+          pagerank_of(graph2, rank2, "weak"));
+
+    // Orphan (zero-degree) topic still gets a share via dangling-mass
+    // redistribution, not zero and not a crash.
+    Vec<ChunkRecord> chunks3;
+    add_tagged_chunk(chunks3, "e1", "linked1", "linked2");
+    add_tagged_chunk(chunks3, "e2", "orphan");
+    ConceptGraph graph3;
+    graph3.build_from_chunks(chunks3);
+    Vec<double> rank3 = graph3.pagerank();
+    CHECK(pagerank_of(graph3, rank3, "orphan") > 0.0);
+
+    // neighbors() already existed (used by the interactive 'graph <topic>'
+    // command); confirm weight is directly readable per edge, which is what
+    // F6 weakness propagation needs beyond what BFS depth alone exposes.
+    const Vec<GraphEdge>& hub_neighbors = graph.neighbors("hub");
+    CHECK(hub_neighbors.size() == 4);
+    for (size_t i = 0; i < hub_neighbors.size(); ++i)
+        CHECK(hub_neighbors[i].weight == 1.0);
+}
+
 // --- Weakness tracking & revision packs (P1) ---------------------------------
 
 static Assessment make_assessment(const char* id, const char* date,
@@ -1230,6 +1297,7 @@ int main(int argc, char** argv) {
     test_concept_graph_build_and_traversals();
     test_concept_graph_dijkstra_and_manual_edges();
     test_prerequisite_topo_and_mst();
+    test_pagerank_and_neighbors();
     test_weakness_scoring();
     test_rerank_features_and_ordering();
     test_revision_pack_composes_existing_pieces();

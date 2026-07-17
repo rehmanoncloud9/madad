@@ -197,6 +197,22 @@ neither → graph summary (topics with neighbors); `from` only → BFS expansion
 of related topics (depth-limited by `k`); both → Dijkstra learning path.
 Path cost of an edge is `1 / weight` (strongly related topics are "closer").
 
+**Graph mode `op` field (v2, DESIGN_V2 F5/F6, additive).** An optional `op`
+string selects a different operation, overriding the `from`/`to` dispatch
+above (this documents `order`/`mst`/`prereqs`, shipped with F5 part 1 but
+missed in this contract at the time — retroactively documented here):
+
+| `op` | Needs | Returns | Notes |
+|---|---|---|---|
+| `order` | — | `{had_cycle, order[], dropped[]}` | Topological order (Kahn's) over the directed prerequisite graph (A.5); `dropped` lists `"from -> to"` edges removed to break a cycle, lowest-confidence first |
+| `mst` | — | `{backbone: [{a, b, weight}]}` | Maximum spanning tree/forest of the undirected relatedness graph (Kruskal) — the course-map backbone |
+| `prereqs` | `from` | `{topic, prerequisites[]}` | Directed prerequisites of `from` (edges pointing into it) |
+| `importance` | — | `{importance: [{topic, score}]}` | Weighted PageRank over the undirected relatedness graph, descending by score, scores sum to ~1.0 |
+| `neighbors` | `from` | `{topic, neighbors: [{topic, weight, provenance}]}` | Full weighted adjacency of one topic — the edge weights BFS depth alone doesn't expose, needed by weakness propagation (F6) |
+
+`op` is ignored for `from`/`to`-only requests (unknown `op` values are a
+`bad_request` error, not silently ignored, so typos surface immediately).
+
 ### A.5 Concept graph file payload (v1)
 
 Header line per A.1, then one JSON document:

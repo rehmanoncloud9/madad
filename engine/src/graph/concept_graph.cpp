@@ -363,6 +363,47 @@ TopoOrder ConceptGraph::topological_order() const {
     }
 }
 
+Vec<double> ConceptGraph::pagerank(double damping, int iterations) const {
+    const size_t n = topics_.size();
+    Vec<double> rank;
+    if (n == 0) return rank;
+    rank.resize(n);
+    for (size_t i = 0; i < n; ++i) rank[i] = 1.0 / static_cast<double>(n);
+
+    Vec<double> out_weight;
+    out_weight.resize(n);
+    for (size_t i = 0; i < n; ++i) {
+        double sum = 0.0;
+        for (size_t k = 0; k < adjacency_[i].size(); ++k)
+            sum += adjacency_[i][k].weight;
+        out_weight[i] = sum;
+    }
+
+    for (int it = 0; it < iterations; ++it) {
+        // Dangling (zero-degree) nodes have nowhere to send their mass;
+        // redistribute it uniformly, the standard PageRank correction that
+        // keeps the total rank at 1.0 instead of leaking away.
+        double dangling_mass = 0.0;
+        for (size_t i = 0; i < n; ++i)
+            if (out_weight[i] <= 0.0) dangling_mass += rank[i];
+
+        Vec<double> next;
+        next.resize(n);
+        double base = (1.0 - damping) / static_cast<double>(n) +
+                     damping * dangling_mass / static_cast<double>(n);
+        for (size_t i = 0; i < n; ++i) next[i] = base;
+
+        for (size_t j = 0; j < n; ++j) {
+            if (out_weight[j] <= 0.0) continue;
+            double share = damping * rank[j] / out_weight[j];
+            for (size_t k = 0; k < adjacency_[j].size(); ++k)
+                next[adjacency_[j][k].to] += share * adjacency_[j][k].weight;
+        }
+        rank.swap(next);
+    }
+    return rank;
+}
+
 Vec<MstEdge> ConceptGraph::mst_backbone() const {
     // Collect each undirected edge once (adjacency stores both directions).
     Vec<MstEdge> edges;

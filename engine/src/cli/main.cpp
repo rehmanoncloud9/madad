@@ -20,6 +20,7 @@
 
 #include "../assess/weakness.hpp"
 #include "../core/list.hpp"
+#include "../core/sort.hpp"
 #include "../graph/concept_graph.hpp"
 #include "../io/course_cache.hpp"
 #include "../io/loaders.hpp"
@@ -357,6 +358,19 @@ int run_json_mode(const Options& opt) {
                             mode + "'");
         return 1;
     }
+    if (!graph_op.empty() && graph_op != "order" && graph_op != "mst" &&
+        graph_op != "prereqs" && graph_op != "importance" &&
+        graph_op != "neighbors") {
+        emit_json_error("bad_request",
+                        "op must be order|mst|prereqs|importance|neighbors, "
+                        "got '" + graph_op + "'");
+        return 1;
+    }
+    if ((graph_op == "prereqs" || graph_op == "neighbors") &&
+        graph_from.empty()) {
+        emit_json_error("bad_request", "op '" + graph_op + "' requires 'from'");
+        return 1;
+    }
 
     try {
         LoadedCourse loaded;
@@ -403,6 +417,51 @@ int run_json_mode(const Options& opt) {
                     for (size_t i = 0; i < before.size(); ++i) {
                         if (i) out += ",";
                         out += "\"" + madad::json_escape(before[i]) + "\"";
+                    }
+                    out += "]";
+                } else if (graph_op == "importance") {
+                    // Weighted PageRank over the relatedness graph (F6).
+                    Vec<double> rank = loaded.graph.pagerank();
+                    const Vec<std::string>& topics = loaded.graph.topics();
+                    Vec<uint32_t> order;
+                    for (uint32_t i = 0; i < topics.size(); ++i)
+                        order.push_back(i);
+                    madad::quick_sort(order.begin(), order.size(),
+                                      [&](uint32_t a, uint32_t b) {
+                                          return rank[a] > rank[b];
+                                      });
+                    out += ",\"importance\":[";
+                    for (size_t i = 0; i < order.size(); ++i) {
+                        if (i) out += ",";
+                        char score[32];
+                        std::snprintf(score, sizeof(score), "%.6f",
+                                     rank[order[i]]);
+                        out += "{\"topic\":\"" +
+                               madad::json_escape(topics[order[i]]) +
+                               "\",\"score\":" + score + "}";
+                    }
+                    out += "]";
+                } else if (graph_op == "neighbors") {
+                    // Full weighted adjacency of one topic (F6 propagation
+                    // needs edge weights, which plain BFS depth doesn't give).
+                    const Vec<madad::GraphEdge>& out_edges =
+                        loaded.graph.neighbors(graph_from);
+                    out += ",\"topic\":\"" + madad::json_escape(graph_from) +
+                           "\",\"neighbors\":[";
+                    for (size_t i = 0; i < out_edges.size(); ++i) {
+                        if (i) out += ",";
+                        char w[32];
+                        std::snprintf(w, sizeof(w), "%.4f",
+                                     out_edges[i].weight);
+                        out += "{\"topic\":\"" +
+                               madad::json_escape(
+                                   loaded.graph.topics()[out_edges[i].to]) +
+                               "\",\"weight\":" + w + ",\"provenance\":\"" +
+                               (out_edges[i].provenance ==
+                                        madad::EdgeProvenance::Manual
+                                    ? "manual"
+                                    : "co-occurrence") +
+                               "\"}";
                     }
                     out += "]";
                 } else if (!graph_from.empty() && !graph_to.empty()) {
@@ -654,6 +713,8 @@ void print_help() {
         "  order              topological study order (prerequisite DAG)\n"
         "  mst                course-map backbone (maximum spanning tree)\n"
         "  prereqs <topic>    directed prerequisites of a topic\n"
+        "  importance         topic importance (weighted PageRank)\n"
+        "  neighbors <topic>  full weighted adjacency of a topic\n"
         "  history            recent queries (newest last)\n"
         "  <query text>       run a query in the current mode\n"
         "  help               this text\n"
@@ -884,8 +945,9 @@ int run_interactive(const Options& opt) {
         } else if (line == "topics" || line == "graph" ||
                    line.compare(0, 6, "graph ") == 0 ||
                    line.compare(0, 5, "path ") == 0 ||
-                   line == "order" || line == "mst" ||
-                   line.compare(0, 8, "prereqs ") == 0) {
+                   line == "order" || line == "mst" || line == "importance" ||
+                   line.compare(0, 8, "prereqs ") == 0 ||
+                   line.compare(0, 10, "neighbors ") == 0) {
             if (!loaded.ready) {
                 std::cout << "no course loaded — 'use <course>' first\n";
             } else if (loaded.graph.topic_count() == 0) {
@@ -921,6 +983,33 @@ int run_interactive(const Options& opt) {
                         std::cout << topic << " has no prerequisites\n";
                     for (size_t i = 0; i < before.size(); ++i)
                         std::cout << "  learn first: " << before[i] << "\n";
+                } catch (const EngineError& e) {
+                    std::cout << "error: " << e.what() << "\n";
+                }
+            } else if (line == "importance") {
+                // F6 topic importance: weighted PageRank.
+                Vec<double> rank = loaded.graph.pagerank();
+                const Vec<std::string>& topics = loaded.graph.topics();
+                Vec<uint32_t> order;
+                for (uint32_t i = 0; i < topics.size(); ++i) order.push_back(i);
+                madad::quick_sort(order.begin(), order.size(),
+                                  [&](uint32_t a, uint32_t b) {
+                                      return rank[a] > rank[b];
+                                  });
+                for (size_t i = 0; i < order.size(); ++i)
+                    std::printf("  %-24s %.4f\n", topics[order[i]].c_str(),
+                               rank[order[i]]);
+            } else if (line.compare(0, 10, "neighbors ") == 0) {
+                std::string topic = line.substr(10);
+                try {
+                    const Vec<madad::GraphEdge>& out_edges =
+                        loaded.graph.neighbors(topic);
+                    if (out_edges.empty())
+                        std::cout << topic << " has no neighbors\n";
+                    for (size_t i = 0; i < out_edges.size(); ++i)
+                        std::cout << "  " << topic << " -- "
+                                  << loaded.graph.topics()[out_edges[i].to]
+                                  << " (weight " << out_edges[i].weight << ")\n";
                 } catch (const EngineError& e) {
                     std::cout << "error: " << e.what() << "\n";
                 }
