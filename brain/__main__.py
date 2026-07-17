@@ -195,6 +195,52 @@ def cmd_evaluate(args) -> int:
     return 0
 
 
+def cmd_train_prerequisites(args) -> int:
+    from .prerequisites import (PrerequisiteError, cross_course_eval,
+                                format_train_report, train_predictor)
+
+    try:
+        _, report = train_predictor(data_dir=args.data_dir)
+        cross = cross_course_eval(data_dir=args.data_dir) if args.cross else None
+    except PrerequisiteError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(format_train_report(report, cross))
+    return 0
+
+
+def cmd_predict_prerequisites(args) -> int:
+    from .prerequisites import (PrerequisiteError, propose_prerequisites,
+                                train_predictor, write_prerequisites)
+
+    try:
+        model, _ = train_predictor(data_dir=args.data_dir)
+        proposals = propose_prerequisites(
+            args.course, model, data_dir=args.data_dir,
+            threshold=args.threshold, margin=args.margin)
+    except PrerequisiteError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    if not proposals:
+        print(f"no confident prerequisite edges found for {args.course} "
+              f"(threshold {args.threshold}, margin {args.margin})")
+        return 0
+    for p in proposals:
+        print(f"  {p['from']} -> {p['to']}  (confidence {p['confidence']})")
+    if args.apply:
+        try:
+            summary = write_prerequisites(args.course, proposals,
+                                          data_dir=args.data_dir)
+        except PrerequisiteError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        print(f"applied {summary['written']} edge(s) to "
+              f"{summary['path']} ({summary['skipped_manual']} manual "
+              f"edge(s) left untouched)")
+        print("note: the Engine rebuilds its index on next load")
+    return 0
+
+
 def cmd_package_export(args) -> int:
     from .packaging import PackageError, export_package
 
@@ -497,6 +543,28 @@ def main(argv=None) -> int:
     p_eval.add_argument("--dev-hash-embedder", action="store_true",
                         help="TEST ONLY: model-free deterministic embedder")
     p_eval.set_defaults(func=cmd_evaluate)
+
+    p_trainpre = sub.add_parser("train-prerequisites",
+                                help="train the prerequisite predictor "
+                                     "(logistic regression on authored "
+                                     "curriculum ground truth) and report "
+                                     "held-out accuracy")
+    p_trainpre.add_argument("--data-dir", default="data")
+    p_trainpre.add_argument("--cross", action="store_true",
+                            help="also report cross-course generalization "
+                                 "(train on one course, test on the other)")
+    p_trainpre.set_defaults(func=cmd_train_prerequisites)
+
+    p_predpre = sub.add_parser("predict-prerequisites",
+                               help="propose directed prerequisite edges for "
+                                    "a course's co-occurring topics; --apply "
+                                    "writes them to concept_graph.json")
+    p_predpre.add_argument("--course", required=True)
+    p_predpre.add_argument("--threshold", type=float, default=0.6)
+    p_predpre.add_argument("--margin", type=float, default=0.15)
+    p_predpre.add_argument("--apply", action="store_true")
+    p_predpre.add_argument("--data-dir", default="data")
+    p_predpre.set_defaults(func=cmd_predict_prerequisites)
 
     p_pkg = sub.add_parser("package",
                            help="export/import a portable .madad course package")
