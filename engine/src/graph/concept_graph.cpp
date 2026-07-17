@@ -3,6 +3,8 @@
 #include "../core/heap.hpp"
 #include "../core/json.hpp"
 #include "../core/queue.hpp"
+#include "../core/sort.hpp"
+#include "../core/union_find.hpp"
 
 namespace madad {
 
@@ -19,6 +21,7 @@ uint32_t ConceptGraph::intern(const std::string& topic) {
     topic_ids_.get_or_insert(topic) = id;
     topics_.push_back(topic);
     adjacency_.push_back(Vec<GraphEdge>());
+    prereq_adjacency_.push_back(Vec<PrereqEdge>());
     return id;
 }
 
@@ -57,11 +60,35 @@ void ConceptGraph::add_edge(uint32_t a, uint32_t b, double weight,
     ++edge_count_;
 }
 
+void ConceptGraph::add_prerequisite(uint32_t from, uint32_t to,
+                                    double confidence, bool manual) {
+    if (from == to || confidence <= 0.0) return;
+    // Update in place if the directed pair exists; manual wins over inferred.
+    for (size_t i = 0; i < prereq_adjacency_[from].size(); ++i) {
+        if (prereq_adjacency_[from][i].to == to) {
+            if (manual || !prereq_adjacency_[from][i].manual) {
+                prereq_adjacency_[from][i].confidence = confidence;
+                prereq_adjacency_[from][i].manual =
+                    manual || prereq_adjacency_[from][i].manual;
+            }
+            return;
+        }
+    }
+    PrereqEdge e;
+    e.to = to;
+    e.confidence = confidence;
+    e.manual = manual;
+    prereq_adjacency_[from].push_back(e);
+    ++prereq_count_;
+}
+
 void ConceptGraph::build_from_chunks(const Vec<ChunkRecord>& chunks) {
     topics_.clear();
     topic_ids_.clear();
     adjacency_.clear();
+    prereq_adjacency_.clear();
     edge_count_ = 0;
+    prereq_count_ = 0;
 
     // Pass 1: count co-occurring pairs per chunk into a pair-keyed table.
     HashTable<uint32_t> pair_counts;
@@ -122,6 +149,23 @@ bool ConceptGraph::merge_graph_file(const std::string& path) {
                                       ? EdgeProvenance::CoOccurrence
                                       : EdgeProvenance::Manual;
             add_edge(intern(a), intern(b), weight, prov);
+        }
+    }
+
+    // Directed prerequisite edges (contract A.5 v2, additive).
+    const JsonValue* prereqs = doc->get("prerequisites");
+    if (prereqs && prereqs->type() == JsonValue::Array) {
+        for (size_t i = 0; i < prereqs->items().size(); ++i) {
+            const JsonValue* p = prereqs->items()[i];
+            std::string from = p->getString("from"), to = p->getString("to");
+            if (from.empty() || to.empty()) {
+                delete doc;
+                throw EngineError(path + ": prerequisite " + std::to_string(i) +
+                                  " is missing 'from' or 'to'");
+            }
+            double confidence = p->getNumber("confidence", 1.0);
+            bool manual = p->getString("provenance") == "manual";
+            add_prerequisite(intern(from), intern(to), confidence, manual);
         }
     }
     delete doc;
@@ -238,6 +282,114 @@ LearningPath ConceptGraph::dijkstra(const std::string& from,
     }
     for (size_t i = reversed.size(); i-- > 0;) path.topics.push_back(reversed[i]);
     return path;
+}
+
+Vec<std::string> ConceptGraph::prerequisites_of(const std::string& topic) const {
+    require(topic);  // validate; the edges point INTO `topic`, so scan sources
+    uint32_t target = *topic_ids_.find(topic);
+    Vec<std::string> out;
+    for (size_t from = 0; from < prereq_adjacency_.size(); ++from)
+        for (size_t i = 0; i < prereq_adjacency_[from].size(); ++i)
+            if (prereq_adjacency_[from][i].to == target)
+                out.push_back(topics_[from]);
+    return out;
+}
+
+TopoOrder ConceptGraph::topological_order() const {
+    const size_t n = topics_.size();
+    TopoOrder result;
+
+    // Work on a mutable copy so cycle-breaking can drop edges (a "live" flag
+    // per edge, rather than mutating structure).
+    Vec<Vec<PrereqEdge>> adj = prereq_adjacency_;
+    Vec<Vec<bool>> live;
+    live.resize(n);
+    for (size_t u = 0; u < n; ++u) {
+        live[u].resize(adj[u].size());
+        for (size_t i = 0; i < adj[u].size(); ++i) live[u][i] = true;
+    }
+
+    for (;;) {
+        Vec<uint32_t> indeg;
+        indeg.resize(n);
+        for (size_t u = 0; u < n; ++u)
+            for (size_t i = 0; i < adj[u].size(); ++i)
+                if (live[u][i]) ++indeg[adj[u][i].to];
+
+        Queue<uint32_t> ready;  // Kahn's frontier on the from-scratch queue
+        for (uint32_t u = 0; u < n; ++u)
+            if (indeg[u] == 0) ready.push(u);
+
+        Vec<std::string> order;
+        Vec<bool> emitted;
+        emitted.resize(n);
+        while (!ready.empty()) {
+            uint32_t u = ready.pop();
+            order.push_back(topics_[u]);
+            emitted[u] = true;
+            for (size_t i = 0; i < adj[u].size(); ++i)
+                if (live[u][i] && --indeg[adj[u][i].to] == 0)
+                    ready.push(adj[u][i].to);
+        }
+
+        if (order.size() == n) {  // acyclic: done
+            result.order = order;
+            return result;
+        }
+
+        // A cycle remains among the un-emitted nodes. Drop the lowest-
+        // confidence live edge whose endpoints are both un-emitted (it lies in
+        // the tangled region), then retry — each drop makes progress.
+        result.had_cycle = true;
+        size_t best_u = n, best_i = 0;
+        double best_conf = 1e300;
+        for (size_t u = 0; u < n; ++u) {
+            if (emitted[u]) continue;
+            for (size_t i = 0; i < adj[u].size(); ++i)
+                if (live[u][i] && !emitted[adj[u][i].to] &&
+                    adj[u][i].confidence < best_conf) {
+                    best_conf = adj[u][i].confidence;
+                    best_u = u;
+                    best_i = i;
+                }
+        }
+        if (best_u == n) {  // no droppable edge (shouldn't happen) — bail out
+            result.order = order;
+            return result;
+        }
+        live[best_u][best_i] = false;
+        result.dropped.push_back(topics_[best_u] + " -> " +
+                                 topics_[adj[best_u][best_i].to]);
+    }
+}
+
+Vec<MstEdge> ConceptGraph::mst_backbone() const {
+    // Collect each undirected edge once (adjacency stores both directions).
+    Vec<MstEdge> edges;
+    for (uint32_t a = 0; a < topics_.size(); ++a)
+        for (size_t i = 0; i < adjacency_[a].size(); ++i)
+            if (a < adjacency_[a][i].to)
+                edges.push_back(MstEdge{topics_[a],
+                                        topics_[adjacency_[a][i].to],
+                                        adjacency_[a][i].weight});
+
+    // Maximum spanning tree: strongest relations first (Kruskal). Ties break
+    // by endpoint names for deterministic output.
+    quick_sort(edges.begin(), edges.size(),
+               [](const MstEdge& x, const MstEdge& y) {
+                   if (x.weight != y.weight) return x.weight > y.weight;
+                   if (x.a != y.a) return x.a < y.a;
+                   return x.b < y.b;
+               });
+
+    UnionFind uf(topics_.size());
+    Vec<MstEdge> tree;
+    for (size_t i = 0; i < edges.size(); ++i) {
+        uint32_t a = *topic_ids_.find(edges[i].a);
+        uint32_t b = *topic_ids_.find(edges[i].b);
+        if (uf.unite(a, b)) tree.push_back(edges[i]);  // no cycle → keep
+    }
+    return tree;
 }
 
 }  // namespace madad

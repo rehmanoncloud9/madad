@@ -251,6 +251,7 @@ int run_json_mode(const Options& opt) {
     std::string ann = req->getString("ann", "kdtree");
     std::string graph_from = req->getString("from");
     std::string graph_to = req->getString("to");
+    std::string graph_op = req->getString("op");  // order | mst | prereqs
     std::string doc_type = req->getString("doc_type");
     bool include_flagged = false;
     if (const JsonValue* f = req->get("include_flagged"))
@@ -365,7 +366,46 @@ int run_json_mode(const Options& opt) {
             QueryTimer timer;
             std::string out = "{\"ok\":true,\"mode\":\"graph\"";
             try {
-                if (!graph_from.empty() && !graph_to.empty()) {
+                if (graph_op == "order") {
+                    // Topological study order over the prerequisite DAG (F5).
+                    madad::TopoOrder topo = loaded.graph.topological_order();
+                    out += ",\"had_cycle\":";
+                    out += topo.had_cycle ? "true" : "false";
+                    out += ",\"order\":[";
+                    for (size_t i = 0; i < topo.order.size(); ++i) {
+                        if (i) out += ",";
+                        out += "\"" + madad::json_escape(topo.order[i]) + "\"";
+                    }
+                    out += "],\"dropped\":[";
+                    for (size_t i = 0; i < topo.dropped.size(); ++i) {
+                        if (i) out += ",";
+                        out += "\"" + madad::json_escape(topo.dropped[i]) + "\"";
+                    }
+                    out += "]";
+                } else if (graph_op == "mst") {
+                    // Course-map backbone: maximum spanning tree (F5).
+                    Vec<madad::MstEdge> mst = loaded.graph.mst_backbone();
+                    out += ",\"backbone\":[";
+                    for (size_t i = 0; i < mst.size(); ++i) {
+                        if (i) out += ",";
+                        char w[32];
+                        std::snprintf(w, sizeof(w), "%.4f", mst[i].weight);
+                        out += "{\"a\":\"" + madad::json_escape(mst[i].a) +
+                               "\",\"b\":\"" + madad::json_escape(mst[i].b) +
+                               "\",\"weight\":" + w + "}";
+                    }
+                    out += "]";
+                } else if (graph_op == "prereqs") {
+                    Vec<std::string> before =
+                        loaded.graph.prerequisites_of(graph_from);
+                    out += ",\"topic\":\"" + madad::json_escape(graph_from) +
+                           "\",\"prerequisites\":[";
+                    for (size_t i = 0; i < before.size(); ++i) {
+                        if (i) out += ",";
+                        out += "\"" + madad::json_escape(before[i]) + "\"";
+                    }
+                    out += "]";
+                } else if (!graph_from.empty() && !graph_to.empty()) {
                     madad::LearningPath path =
                         loaded.graph.dijkstra(graph_from, graph_to);
                     char cost[32];
@@ -611,6 +651,9 @@ void print_help() {
         "  topics             list the course's concept-graph topics\n"
         "  graph [topic]      graph summary, or a topic's neighbors\n"
         "  path <from> <to>   Dijkstra learning path between two topics\n"
+        "  order              topological study order (prerequisite DAG)\n"
+        "  mst                course-map backbone (maximum spanning tree)\n"
+        "  prereqs <topic>    directed prerequisites of a topic\n"
         "  history            recent queries (newest last)\n"
         "  <query text>       run a query in the current mode\n"
         "  help               this text\n"
@@ -840,12 +883,47 @@ int run_interactive(const Options& opt) {
             }
         } else if (line == "topics" || line == "graph" ||
                    line.compare(0, 6, "graph ") == 0 ||
-                   line.compare(0, 5, "path ") == 0) {
+                   line.compare(0, 5, "path ") == 0 ||
+                   line == "order" || line == "mst" ||
+                   line.compare(0, 8, "prereqs ") == 0) {
             if (!loaded.ready) {
                 std::cout << "no course loaded — 'use <course>' first\n";
             } else if (loaded.graph.topic_count() == 0) {
                 std::cout << "no topics yet — tags arrive with the Brain's "
                           << "classifier, or add concept_graph.json manually\n";
+            } else if (line == "order") {
+                // F5 topological study order over the prerequisite DAG.
+                madad::TopoOrder topo = loaded.graph.topological_order();
+                if (loaded.graph.prerequisite_count() == 0) {
+                    std::cout << "no prerequisite edges — add a "
+                              << "'prerequisites' array to concept_graph.json\n";
+                } else {
+                    std::cout << "study order:";
+                    for (size_t i = 0; i < topo.order.size(); ++i)
+                        std::cout << (i ? " -> " : " ") << topo.order[i];
+                    std::cout << "\n";
+                    for (size_t i = 0; i < topo.dropped.size(); ++i)
+                        std::cout << "  broke cycle: dropped " << topo.dropped[i]
+                                  << "\n";
+                }
+            } else if (line == "mst") {
+                // F5 course-map backbone: maximum spanning tree.
+                Vec<madad::MstEdge> mst = loaded.graph.mst_backbone();
+                if (mst.empty()) std::cout << "no edges to span\n";
+                for (size_t i = 0; i < mst.size(); ++i)
+                    std::cout << "  " << mst[i].a << " -- " << mst[i].b
+                              << " (" << mst[i].weight << ")\n";
+            } else if (line.compare(0, 8, "prereqs ") == 0) {
+                std::string topic = line.substr(8);
+                try {
+                    Vec<std::string> before = loaded.graph.prerequisites_of(topic);
+                    if (before.empty())
+                        std::cout << topic << " has no prerequisites\n";
+                    for (size_t i = 0; i < before.size(); ++i)
+                        std::cout << "  learn first: " << before[i] << "\n";
+                } catch (const EngineError& e) {
+                    std::cout << "error: " << e.what() << "\n";
+                }
             } else if (line == "topics") {
                 const Vec<std::string>& topics = loaded.graph.topics();
                 for (size_t i = 0; i < topics.size(); ++i)

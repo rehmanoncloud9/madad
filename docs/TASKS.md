@@ -165,3 +165,14 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [ ] F17b (Phase 3): Google Drive / OneDrive adapters (OAuth, the one sanctioned online moment — download then offline)
 
 **→ v2 Phase 1 COMPLETE** (F7 ranking, F13a feedback, F2 discovery, F1 detection, F3 packages, F17a import). Next is Phase 2 (DESIGN_V2 §23): F5 knowledge graph v2 (prerequisites + course map) → F6 adaptive learning → F9 flashcards → F8 tutor → F13b online learning → F14 analytics/BKT → F15 OCR correction.
+
+## Phase 8 — v2 Phase 2 (DESIGN_V2 §23)
+
+**F5 knowledge graph v2 — Engine substrate (2026-07-16)**
+- [x] Contract A.5 v2: optional additive `prerequisites` array of directed `from→to` edges with `confidence` + provenance (inferred|manual); v1 Engines ignore it (format_version stays 1). Directed graph kept separate from the undirected relatedness graph
+- [x] From-scratch Union-Find (engine/src/core/union_find.hpp): union by rank + path halving — graded DSA structure, backs Kruskal (and future F4 dedup)
+- [x] ConceptGraph gains directed prerequisite adjacency + parse from graph file (manual wins over inferred on repeated pair); `prerequisites_of` (edges into a topic); `topological_order` (Kahn's on the from-scratch queue, breaks cycles by dropping the lowest-confidence edge on the tangle, each drop reported); `mst_backbone` (Kruskal maximum spanning tree/forest = readable course-map skeleton)
+- [x] JSON graph mode `op`: order | mst | prereqs; interactive `order` / `mst` / `prereqs <topic>` commands + help — engine 11,070 checks pass (17 new: DAG order, cycle-break to lowest-confidence edge, MST drops weakest edge, manual-override)
+- [x] Real-data verify: MST backbone on tagged OOP → 9-edge skeleton (java-basics + algorithms as hubs; collections→algorithms strongest at 10). Topo order + prereqs exercised via authored prerequisites (algorithm unit-tested; mst JSON path proven on real data)
+- [ ] F5 part 2 (Brain): prerequisite predictor — temporal precedence (lecture ordering) + asymmetric mention + generality gradient → logistic regression on ~100 hand-labeled pairs, writes `prerequisites` to concept_graph.json; two-level course/topic MST map in GUI
+- [ ] Then F6 adaptive learning (spaced repetition + weakness propagation + exam mode), reusing this substrate

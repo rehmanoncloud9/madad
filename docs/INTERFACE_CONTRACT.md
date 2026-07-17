@@ -213,6 +213,28 @@ edges on top — the file is where manual prerequisite knowledge lives.
 
 Unknown optional fields are ignored by older Engines (forward-tolerant readers).
 
+**Directed prerequisite edges (v2, DESIGN_V2 F5, additive).** The same file
+may carry a second, optional array `prerequisites` of **directed** edges
+`from → to` meaning "learn `from` before `to`":
+
+```json
+{"nodes": ["disk-storage", "b-trees", "b-plus-trees"],
+ "edges": [...],
+ "prerequisites": [
+   {"from": "disk-storage", "to": "b-trees", "confidence": 0.82, "provenance": "inferred"},
+   {"from": "b-trees", "to": "b-plus-trees", "confidence": 0.90, "provenance": "manual"}]}
+```
+
+`confidence` ∈ (0, 1] (default 1.0); `provenance` is `inferred | manual`
+(manual wins on a repeated pair). These form a **directed** graph kept
+separate from the undirected relatedness graph: the Engine exposes a
+topological order over it (Kahn's) and detects cycles (a prerequisite graph
+must be a DAG — the lowest-confidence edge on a cycle is dropped, reported).
+The `prerequisites` array is additive: a v1 Engine ignores it (forward-
+tolerant), so `format_version` stays `1`; only readers that act on directed
+edges need this section. The Brain writes `prerequisites` from its
+prerequisite predictor (DESIGN_V2 F5); manual entries are authored by hand.
+
 ### A.6 Quiz metadata file payload (v1)
 
 Header line per A.1, then one JSON document collecting the course's

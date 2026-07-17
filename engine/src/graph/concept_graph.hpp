@@ -27,6 +27,14 @@ struct GraphEdge {
     EdgeProvenance provenance = EdgeProvenance::CoOccurrence;
 };
 
+// Directed prerequisite edge from → to ("learn `from` before `to`"),
+// DESIGN_V2 F5. Kept in a graph separate from the undirected relatedness one.
+struct PrereqEdge {
+    uint32_t to = 0;
+    double confidence = 1.0;   // (0, 1]
+    bool manual = false;       // manual authorship wins over inferred
+};
+
 struct BfsVisit {
     std::string topic;
     uint32_t depth = 0;
@@ -35,6 +43,22 @@ struct BfsVisit {
 struct LearningPath {
     Vec<std::string> topics;  // from → … → to; empty when unreachable
     double cost = 0.0;
+};
+
+// One edge of the maximum-weight spanning tree (course-map backbone, F5).
+struct MstEdge {
+    std::string a;
+    std::string b;
+    double weight = 0.0;
+};
+
+// Topological order over the prerequisite DAG (F5). A prerequisite graph must
+// be acyclic; any cycle is broken by dropping its lowest-confidence edge, and
+// each drop is reported so the inference can be corrected.
+struct TopoOrder {
+    Vec<std::string> order;     // every topic, prerequisites before dependents
+    Vec<std::string> dropped;   // "from -> to" edges removed to break cycles
+    bool had_cycle = false;
 };
 
 class ConceptGraph {
@@ -63,15 +87,34 @@ public:
     // Cheapest path with edge cost 1/weight. Empty path when unreachable.
     LearningPath dijkstra(const std::string& from, const std::string& to) const;
 
+    // --- Prerequisite graph (directed, DESIGN_V2 F5) ---
+
+    size_t prerequisite_count() const { return prereq_count_; }
+
+    // Directed prerequisites of `topic` (what to learn before it).
+    Vec<std::string> prerequisites_of(const std::string& topic) const;
+
+    // Kahn's topological order over the prerequisite DAG; cycles are broken by
+    // dropping the lowest-confidence edge on the tangle, each drop reported.
+    TopoOrder topological_order() const;
+
+    // Maximum-weight spanning tree/forest of the undirected relatedness graph
+    // (Kruskal + union-find): the readable course-map backbone.
+    Vec<MstEdge> mst_backbone() const;
+
 private:
     uint32_t intern(const std::string& topic);
     uint32_t require(const std::string& topic) const;
     void add_edge(uint32_t a, uint32_t b, double weight, EdgeProvenance prov);
+    void add_prerequisite(uint32_t from, uint32_t to, double confidence,
+                          bool manual);
 
     Vec<std::string> topics_;
     HashTable<uint32_t> topic_ids_;
     Vec<Vec<GraphEdge>> adjacency_;
+    Vec<Vec<PrereqEdge>> prereq_adjacency_;  // directed, parallel to topics_
     size_t edge_count_ = 0;
+    size_t prereq_count_ = 0;
 };
 
 }  // namespace madad
