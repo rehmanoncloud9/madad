@@ -102,6 +102,13 @@ public:
     // (Kruskal + union-find): the readable course-map backbone.
     Vec<MstEdge> mst_backbone() const;
 
+    // Weighted PageRank (power iteration, damping 0.85) over the undirected
+    // relatedness graph — topic importance for F6 scheduling. Parallel to
+    // topics(): index i is topics()[i]'s score. Scores sum to ~1.0.
+    // Dangling (zero-degree) nodes redistribute their mass uniformly, same
+    // as standard PageRank.
+    Vec<double> pagerank(double damping = 0.85, int iterations = 50) const;
+
 private:
     uint32_t intern(const std::string& topic);
     uint32_t require(const std::string& topic) const;
