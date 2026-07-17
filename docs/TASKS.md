@@ -159,5 +159,9 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 - [x] Real round-trip verified: DBS → 1.26 MB .madad → imported into a **fresh empty data dir** as DBS_SHARED (809 chunks) → the **Engine loaded and correctly ranked** a keyword query (BCNF/normalization lectures). Optional entry inclusion confirmed (OOP package carries topics.json); corrupt-entry / too-new-version / dimension-mismatch / non-package all rejected loudly
 - [ ] F3 follow-ups: ONNX classifier export for portable trained models; --with-sources (raw PDFs, gated on copyright); ed25519 signing + registry (F4 community layer)
 
-**Remaining v2 Phase 1 (build order per DESIGN_V2 §23):**
-- [ ] F17a ZIP/Git/USB import adapters (small; ingest_folder + a fetch step)
+**F17a Universal import adapters (2026-07-16)**
+- [x] brain/sources.py: fetch_source resolves a folder/USB (passthrough), a .zip (extract to temp staging, with zip-slip path-traversal guard), or a git URL (git clone --depth 1; incl. file:// local repos) to a local folder; existing idempotent ingest runs unchanged; robust temp-staging cleanup (chmod read-only git pack files on Windows). Wired into `python -m brain ingest <folder|.zip|git-url>` with finally-cleanup — 107 brain tests pass (8 new; real local-repo clone tested without network)
+- [x] Real proof: zipped two DBS lab .docx files and ingested straight from the .zip into a fresh data dir (staged → parsed → indexed → staging removed)
+- [ ] F17b (Phase 3): Google Drive / OneDrive adapters (OAuth, the one sanctioned online moment — download then offline)
+
+**→ v2 Phase 1 COMPLETE** (F7 ranking, F13a feedback, F2 discovery, F1 detection, F3 packages, F17a import). Next is Phase 2 (DESIGN_V2 §23): F5 knowledge graph v2 (prerequisites + course map) → F6 adaptive learning → F9 flashcards → F8 tutor → F13b online learning → F14 analytics/BKT → F15 OCR correction.
