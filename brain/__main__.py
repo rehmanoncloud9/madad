@@ -16,6 +16,7 @@ from .interface_files import DOC_TYPES, InterfaceFileError, read_registry
 def cmd_ingest(args) -> int:
     from .ingest import ingest_folder
     from .parsers import ParseFailure
+    from .sources import SourceError, fetch_source
 
     if args.dev_hash_embedder:
         from .features import HashEmbedder
@@ -26,13 +27,24 @@ def cmd_ingest(args) -> int:
         from .features import SentenceTransformerEmbedder
         embedder = SentenceTransformerEmbedder(args.model)
 
+    # Universal import (F17a): a folder, USB drive, .zip, or git URL all
+    # resolve to a local folder; staging is cleaned up after ingestion.
     try:
-        report = ingest_folder(args.folder, args.course, args.semester,
+        source = fetch_source(args.folder)
+    except SourceError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    if source.kind != "folder":
+        print(f"fetched {source.kind} source into a local staging folder")
+    try:
+        report = ingest_folder(source.folder, args.course, args.semester,
                                args.data_dir, embedder,
                                default_doc_type=args.doc_type)
     except (ParseFailure, InterfaceFileError, FileNotFoundError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
+    finally:
+        source.cleanup()
     for line in report.summary_lines():
         print(line)
     print(f"Embedding dimension: {report.embedding_dimension} "
@@ -415,8 +427,12 @@ def main(argv=None) -> int:
                                      description="Madad Brain — ingestion and AI pipeline")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_ingest = sub.add_parser("ingest", help="ingest a folder into a named course")
-    p_ingest.add_argument("folder")
+    p_ingest = sub.add_parser("ingest",
+                              help="ingest a folder, USB drive, .zip, or git "
+                                   "URL into a named course")
+    p_ingest.add_argument("folder",
+                          help="a local folder/USB path, a .zip file, or a "
+                               "git repository URL")
     p_ingest.add_argument("--course", required=True, help="course ID, e.g. CS250")
     p_ingest.add_argument("--semester", default="unknown")
     p_ingest.add_argument("--doc-type", default="lecture", choices=DOC_TYPES,
