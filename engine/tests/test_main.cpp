@@ -933,6 +933,91 @@ static void test_concept_graph_dijkstra_and_manual_edges() {
                      "missing 'a' or 'b'");
 }
 
+static void test_prerequisite_topo_and_mst() {
+    // Undirected relatedness: a strong chain a-b-c-d plus a weak shortcut
+    // a-d, so the MST keeps the three strong edges and drops the weak one.
+    Vec<ChunkRecord> chunks;
+    for (int i = 0; i < 4; ++i) add_tagged_chunk(chunks, "ab", "a", "b");
+    for (int i = 0; i < 3; ++i) add_tagged_chunk(chunks, "bc", "b", "c");
+    for (int i = 0; i < 2; ++i) add_tagged_chunk(chunks, "cd", "c", "d");
+    add_tagged_chunk(chunks, "ad", "a", "d");  // weak shortcut, weight 1
+    // Fix duplicate chunk_ids (add_tagged_chunk reuses the id) — ok for the
+    // graph, which only reads topic_tags.
+    ConceptGraph graph;
+    graph.build_from_chunks(chunks);
+
+    // Directed prerequisites: a→b→c→d (a DAG).
+    std::string payload =
+        "{\"prerequisites\": ["
+        "{\"from\": \"a\", \"to\": \"b\", \"confidence\": 0.9},"
+        "{\"from\": \"b\", \"to\": \"c\", \"confidence\": 0.8},"
+        "{\"from\": \"c\", \"to\": \"d\", \"confidence\": 0.7, \"provenance\": \"manual\"}]}";
+    write_bytes(tmp_path("prereq_graph.json"), json_family_file(payload, 1));
+    CHECK(graph.merge_graph_file(tmp_path("prereq_graph.json")));
+    CHECK(graph.prerequisite_count() == 3);
+
+    // prerequisites_of: edges point INTO the topic.
+    Vec<std::string> before_c = graph.prerequisites_of("c");
+    CHECK(before_c.size() == 1 && before_c[0] == "b");
+    CHECK(graph.prerequisites_of("a").size() == 0);
+
+    // Topological order: a before b before c before d, no cycle.
+    TopoOrder topo = graph.topological_order();
+    CHECK(!topo.had_cycle && topo.dropped.size() == 0);
+    CHECK(topo.order.size() == 4);
+    auto pos = [&](const std::string& t) {
+        for (size_t i = 0; i < topo.order.size(); ++i)
+            if (topo.order[i] == t) return static_cast<int>(i);
+        return -1;
+    };
+    CHECK(pos("a") < pos("b") && pos("b") < pos("c") && pos("c") < pos("d"));
+
+    // MST backbone: 3 edges for 4 connected topics, the weak a-d dropped.
+    Vec<MstEdge> mst = graph.mst_backbone();
+    CHECK(mst.size() == 3);
+    bool has_weak = false;
+    for (size_t i = 0; i < mst.size(); ++i)
+        if ((mst[i].a == "a" && mst[i].b == "d") ||
+            (mst[i].a == "d" && mst[i].b == "a"))
+            has_weak = true;
+    CHECK(!has_weak);                 // weakest edge excluded
+    CHECK(mst[0].weight == 4.0);      // strongest edge (a-b) first
+
+    // A cycle a→b→c→a is broken by dropping its lowest-confidence edge.
+    Vec<ChunkRecord> cyc;
+    add_tagged_chunk(cyc, "x", "a", "b");
+    ConceptGraph cgraph;
+    cgraph.build_from_chunks(cyc);
+    std::string cycle_payload =
+        "{\"prerequisites\": ["
+        "{\"from\": \"a\", \"to\": \"b\", \"confidence\": 0.9},"
+        "{\"from\": \"b\", \"to\": \"c\", \"confidence\": 0.5},"
+        "{\"from\": \"c\", \"to\": \"a\", \"confidence\": 0.8}]}";
+    write_bytes(tmp_path("cycle_graph.json"), json_family_file(cycle_payload, 1));
+    CHECK(cgraph.merge_graph_file(tmp_path("cycle_graph.json")));
+    TopoOrder ct = cgraph.topological_order();
+    CHECK(ct.had_cycle && ct.dropped.size() == 1);
+    CHECK(ct.dropped[0] == "b -> c");   // the 0.5 edge, lowest confidence
+    CHECK(ct.order.size() == 3);        // still a full order after breaking
+
+    // Manual provenance wins over a lower-confidence inferred re-add.
+    std::string override_payload =
+        "{\"prerequisites\": ["
+        "{\"from\": \"a\", \"to\": \"b\", \"confidence\": 0.4}]}";
+    write_bytes(tmp_path("ovr_graph.json"),
+                json_family_file(override_payload, 1));
+    // 'a->b' manual at 0.9 already; an inferred 0.4 must not overwrite it.
+    ConceptGraph mgraph;
+    mgraph.build_from_chunks(cyc);
+    std::string manual_first =
+        "{\"prerequisites\": [{\"from\": \"a\", \"to\": \"b\", "
+        "\"confidence\": 0.9, \"provenance\": \"manual\"}]}";
+    write_bytes(tmp_path("manual_first.json"), json_family_file(manual_first, 1));
+    CHECK(mgraph.merge_graph_file(tmp_path("manual_first.json")));
+    CHECK(mgraph.merge_graph_file(tmp_path("ovr_graph.json")));
+    CHECK(mgraph.prerequisite_count() == 1);  // still one edge, not overwritten
+}
+
 // --- Weakness tracking & revision packs (P1) ---------------------------------
 
 static Assessment make_assessment(const char* id, const char* date,
@@ -1144,6 +1229,7 @@ int main(int argc, char** argv) {
     test_queue();
     test_concept_graph_build_and_traversals();
     test_concept_graph_dijkstra_and_manual_edges();
+    test_prerequisite_topo_and_mst();
     test_weakness_scoring();
     test_rerank_features_and_ordering();
     test_revision_pack_composes_existing_pieces();
