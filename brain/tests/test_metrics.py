@@ -5,6 +5,7 @@ from brain.metrics import (
     confusion_matrix,
     macro_f1,
     mean,
+    ndcg_at_k,
     per_class_metrics,
     recall_at_k,
     reciprocal_rank,
@@ -29,6 +30,37 @@ class TestIrMetrics(unittest.TestCase):
     def test_mean(self):
         self.assertEqual(mean([1.0, 0.0, 0.5]), 0.5)
         self.assertEqual(mean([]), 0.0)
+
+    def test_ndcg_perfect_and_empty(self):
+        self.assertEqual(ndcg_at_k(["a"], ["a", "b", "c"], 5), 1.0)
+        self.assertEqual(ndcg_at_k(["a", "b"], ["a", "b", "x"], 5), 1.0)
+        self.assertEqual(ndcg_at_k(["a"], [], 5), 0.0)
+        self.assertEqual(ndcg_at_k(["a"], ["x", "y"], 5), 0.0)
+        with self.assertRaises(ValueError):
+            ndcg_at_k([], ["a"], 5)
+
+    def test_ndcg_rewards_early_placement(self):
+        # Relevant at rank 2: DCG = 1/log2(3), IDCG = 1 → ≈ 0.6309.
+        self.assertAlmostEqual(ndcg_at_k(["a"], ["b", "a"], 5),
+                               0.63092975, places=6)
+        # Unlike recall@k, order within the top-k changes the score.
+        self.assertGreater(ndcg_at_k(["a"], ["a", "b"], 2),
+                           ndcg_at_k(["a"], ["b", "a"], 2))
+        self.assertEqual(recall_at_k(["a"], ["a", "b"], 2),
+                         recall_at_k(["a"], ["b", "a"], 2))
+
+    def test_ndcg_hand_computed_multi_relevant(self):
+        # [a, x, b], expected {a, b}: DCG = 1 + 1/log2(4) = 1.5;
+        # IDCG = 1 + 1/log2(3) ≈ 1.6309 → ≈ 0.9197.
+        self.assertAlmostEqual(ndcg_at_k(["a", "b"], ["a", "x", "b"], 3),
+                               1.5 / (1.0 + 0.63092975), places=6)
+
+    def test_ndcg_k_truncates_both_sides(self):
+        # Relevant item outside the top-k contributes nothing…
+        self.assertEqual(ndcg_at_k(["a"], ["x", "y", "a"], 2), 0.0)
+        # …and the ideal only counts min(|expected|, k) slots, so filling
+        # both of 2 slots with 3 expected items is still perfect.
+        self.assertEqual(ndcg_at_k(["a", "b", "c"], ["a", "b"], 2), 1.0)
 
 
 class TestMlMetrics(unittest.TestCase):
