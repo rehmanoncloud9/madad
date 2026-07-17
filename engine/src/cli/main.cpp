@@ -25,6 +25,7 @@
 #include "../io/loaders.hpp"
 #include "../retrieval/hybrid.hpp"
 #include "../retrieval/keyword.hpp"
+#include "../retrieval/rerank.hpp"
 #include "../retrieval/tokenizer.hpp"
 #include "../vector/kdtree.hpp"
 #include "../vector/lsh.hpp"
@@ -41,7 +42,7 @@ using madad::Vec;
 
 namespace {
 
-const char* kEngineVersion = "0.4.0";
+const char* kEngineVersion = "0.5.0";
 
 struct Options {
     std::string data_dir = "data";
@@ -201,7 +202,8 @@ void emit_json_error(const std::string& code, const std::string& message) {
 }
 
 void append_result_json(std::string& out, const ChunkRecord& chunk,
-                        double score, const std::string& snippet) {
+                        double score, const std::string& snippet,
+                        const madad::RerankFeatures* features = nullptr) {
     char num[32];
     std::snprintf(num, sizeof(num), "%.4f", score);
     out += "{\"chunk_id\":\"" + madad::json_escape(chunk.chunk_id) + "\"";
@@ -211,6 +213,19 @@ void append_result_json(std::string& out, const ChunkRecord& chunk,
     out += ",\"snippet\":\"" + madad::json_escape(snippet) + "\"";
     out += ",\"score\":";
     out += num;
+    if (features) {
+        // Contract A.4: explain_features exposes the per-feature values so
+        // weight fitting can re-score candidates offline.
+        char buf[192];
+        std::snprintf(buf, sizeof(buf),
+                      ",\"features\":{\"bm25\":%.4f,\"semantic\":%.4f,"
+                      "\"topic_match\":%.4f,\"type_prior\":%.4f,"
+                      "\"ocr_conf\":%.4f,\"weakness\":%.4f}",
+                      features->bm25, features->semantic, features->topic_match,
+                      features->type_prior, features->ocr_conf,
+                      features->weakness);
+        out += buf;
+    }
     out += "}";
 }
 
@@ -244,6 +259,46 @@ int run_json_mode(const Options& opt) {
     if (const JsonValue* f = req->get("fusion")) {
         weights.keyword = f->getNumber("keyword", weights.keyword);
         weights.semantic = f->getNumber("semantic", weights.semantic);
+    }
+    // Optional rerank object (contract A.4, DESIGN_V2 F7); replaces fusion.
+    bool use_rerank = false, explain_features = false;
+    madad::RerankWeights rerank_weights;
+    Vec<std::string> query_topics;
+    if (const JsonValue* r = req->get("rerank")) {
+        use_rerank = true;
+        if (const JsonValue* w = r->get("weights")) {
+            rerank_weights.bm25 = w->getNumber("bm25", rerank_weights.bm25);
+            rerank_weights.semantic =
+                w->getNumber("semantic", rerank_weights.semantic);
+            rerank_weights.topic_match =
+                w->getNumber("topic_match", rerank_weights.topic_match);
+            rerank_weights.type_prior =
+                w->getNumber("type_prior", rerank_weights.type_prior);
+            rerank_weights.ocr_conf =
+                w->getNumber("ocr_conf", rerank_weights.ocr_conf);
+            rerank_weights.weakness =
+                w->getNumber("weakness", rerank_weights.weakness);
+        }
+        if (const JsonValue* qt = r->get("query_topics")) {
+            if (qt->type() != JsonValue::Array) {
+                delete req;
+                emit_json_error("bad_request",
+                                "rerank.query_topics must be an array of strings");
+                return 1;
+            }
+            for (size_t i = 0; i < qt->items().size(); ++i) {
+                if (qt->items()[i]->type() != JsonValue::String) {
+                    delete req;
+                    emit_json_error(
+                        "bad_request",
+                        "rerank.query_topics must contain only strings");
+                    return 1;
+                }
+                query_topics.push_back(qt->items()[i]->asString());
+            }
+        }
+        if (const JsonValue* ef = r->get("explain_features"))
+            explain_features = ef->asBool();
     }
 
     Vec<float> embedding;
@@ -293,6 +348,12 @@ int run_json_mode(const Options& opt) {
 
     if (ann != "kdtree" && ann != "lsh") {
         emit_json_error("bad_request", "ann must be 'kdtree' or 'lsh', got '" + ann + "'");
+        return 1;
+    }
+    if (use_rerank && mode != "hybrid") {
+        emit_json_error("bad_request",
+                        "rerank is only valid with mode 'hybrid', got '" +
+                            mode + "'");
         return 1;
     }
 
@@ -451,6 +512,7 @@ int run_json_mode(const Options& opt) {
         size_t want = doc_type.empty() ? static_cast<size_t>(k)
                                        : static_cast<size_t>(k) * 4 + 8;
         Vec<ScoredDoc> hits;
+        Vec<madad::RerankedDoc> reranked;  // kept for feature lookup on emit
         if (mode == "keyword") {
             hits = loaded.keyword.search(query_text, want, include_flagged);
         } else if (mode == "semantic") {
@@ -461,8 +523,22 @@ int run_json_mode(const Options& opt) {
             Vec<ScoredDoc> kw = loaded.keyword.search(query_text, pool, include_flagged);
             Vec<ScoredDoc> sem = loaded.semantic(embedding.begin(), pool,
                                                  ann == "lsh", include_flagged);
-            hits = madad::fuse(kw, sem, weights, want,
-                               static_cast<uint32_t>(loaded.index.chunks.size()));
+            if (use_rerank) {
+                // Feature-based second stage (contract A.4 rerank). Topic
+                // scores are only computed when weakness is opted into.
+                Vec<madad::TopicScore> tscores;
+                if (rerank_weights.weakness != 0.0)
+                    tscores = madad::topic_scores(loaded.index.chunks,
+                                                  loaded.quizzes);
+                reranked = madad::rerank(kw, sem, loaded.index.chunks, tscores,
+                                         query_topics, rerank_weights, want);
+                for (size_t i = 0; i < reranked.size(); ++i)
+                    hits.push_back(ScoredDoc{reranked[i].chunk_index,
+                                             reranked[i].score});
+            } else {
+                hits = madad::fuse(kw, sem, weights, want,
+                                   static_cast<uint32_t>(loaded.index.chunks.size()));
+            }
         }
         hits = loaded.filter_doc_type(hits, doc_type, static_cast<size_t>(k));
         double ms = timer.elapsed_ms();
@@ -483,8 +559,17 @@ int run_json_mode(const Options& opt) {
         for (size_t i = 0; i < hits.size(); ++i) {
             if (i) out += ",";
             const ChunkRecord& chunk = loaded.index.chunks[hits[i].chunk_index];
+            const madad::RerankFeatures* features = nullptr;
+            if (use_rerank && explain_features)
+                // Doc-type filtering may have reordered hits; the reranked
+                // list is small, so a scan beats bookkeeping.
+                for (size_t r = 0; r < reranked.size(); ++r)
+                    if (reranked[r].chunk_index == hits[i].chunk_index) {
+                        features = &reranked[r].features;
+                        break;
+                    }
             append_result_json(out, chunk, hits[i].score,
-                               madad::make_snippet(chunk.text, terms));
+                               madad::make_snippet(chunk.text, terms), features);
         }
         out += "]";
         if (hits.empty() && mode != "semantic") {
