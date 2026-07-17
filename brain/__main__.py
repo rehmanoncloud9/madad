@@ -195,6 +195,49 @@ def cmd_evaluate(args) -> int:
     return 0
 
 
+def cmd_review(args) -> int:
+    from .scheduler import SchedulerError, log_review
+
+    try:
+        entry = log_review(args.data_dir, args.course, args.topic,
+                           args.correct, quality=args.quality)
+    except SchedulerError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"logged {'correct' if entry['correct'] else 'incorrect'} review "
+          f"of {entry['topic']} ({entry['course']}), quality "
+          f"{entry['quality']:.2f}")
+    return 0
+
+
+def cmd_plan(args) -> int:
+    from .scheduler import SchedulerError, format_plan, plan_days
+
+    try:
+        plan = plan_days(args.course, data_dir=args.data_dir,
+                         engine_path=args.engine, exam_date=args.exam_date,
+                         minutes_per_day=args.minutes, days=args.days,
+                         reference_date=args.today)
+    except SchedulerError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(format_plan(plan, exam_date=args.exam_date))
+    return 0
+
+
+def cmd_companion(args) -> int:
+    from .scheduler import SchedulerError, due_for_review, format_due
+
+    try:
+        due = due_for_review(args.course, data_dir=args.data_dir,
+                             reference_date=args.today, limit=args.limit)
+    except SchedulerError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(format_due(due))
+    return 0
+
+
 def cmd_train_prerequisites(args) -> int:
     from .prerequisites import (PrerequisiteError, cross_course_eval,
                                 format_train_report, train_predictor)
@@ -543,6 +586,46 @@ def main(argv=None) -> int:
     p_eval.add_argument("--dev-hash-embedder", action="store_true",
                         help="TEST ONLY: model-free deterministic embedder")
     p_eval.set_defaults(func=cmd_evaluate)
+
+    p_review = sub.add_parser("review",
+                              help="log a standalone review outcome "
+                                   "(flashcard, companion session) — "
+                                   "improves scheduling over time")
+    p_review.add_argument("--course", required=True)
+    p_review.add_argument("--topic", required=True)
+    correct_group = p_review.add_mutually_exclusive_group(required=True)
+    correct_group.add_argument("--correct", dest="correct", action="store_true")
+    correct_group.add_argument("--wrong", dest="correct", action="store_false")
+    p_review.add_argument("--quality", type=float, default=None,
+                          help="recall quality in [0,1] (default: 1.0/0.0 "
+                               "from --correct/--wrong)")
+    p_review.add_argument("--data-dir", default="data")
+    p_review.set_defaults(func=cmd_review)
+
+    p_plan = sub.add_parser("plan",
+                            help="a priority-packed study session (exam "
+                                 "mode): weakness + forgetting curve + graph "
+                                 "propagation + importance + urgency")
+    p_plan.add_argument("--course", required=True)
+    p_plan.add_argument("--exam-date", default=None, help="YYYY-MM-DD")
+    p_plan.add_argument("--minutes", type=float, default=45.0,
+                        help="minutes per day")
+    p_plan.add_argument("--days", type=int, default=1)
+    p_plan.add_argument("--today", default=None,
+                        help="override 'today' (YYYY-MM-DD; testing/demo)")
+    p_plan.add_argument("--engine", default="engine/build/madad_engine.exe")
+    p_plan.add_argument("--data-dir", default="data")
+    p_plan.set_defaults(func=cmd_plan)
+
+    p_comp = sub.add_parser("companion",
+                            help="study companion: previously reviewed "
+                                 "topics due for review right now")
+    p_comp.add_argument("--course", required=True)
+    p_comp.add_argument("--limit", type=int, default=3)
+    p_comp.add_argument("--today", default=None,
+                        help="override 'today' (YYYY-MM-DD; testing/demo)")
+    p_comp.add_argument("--data-dir", default="data")
+    p_comp.set_defaults(func=cmd_companion)
 
     p_trainpre = sub.add_parser("train-prerequisites",
                                 help="train the prerequisite predictor "
