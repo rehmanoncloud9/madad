@@ -20,6 +20,7 @@
 #include "../src/io/loaders.hpp"
 #include "../src/retrieval/hybrid.hpp"
 #include "../src/retrieval/keyword.hpp"
+#include "../src/retrieval/rerank.hpp"
 #include "../src/retrieval/tokenizer.hpp"
 #include "../src/vector/common.hpp"
 #include "../src/vector/kdtree.hpp"
@@ -547,28 +548,45 @@ static void test_lsh_recall_on_clusters() {
 }
 
 static void test_hybrid_fusion() {
-    // Doc 0 only in keyword list, doc 1 in both, doc 2 only in semantic list.
+    // Doc 0 only in keyword list, doc 1 strong in both, doc 2 only in the
+    // semantic list, doc 3 the keyword minimum (normalizes to 0).
     Vec<ScoredDoc> kw, sem;
     kw.push_back(ScoredDoc{0, 8.0});
     kw.push_back(ScoredDoc{1, 4.0});
+    kw.push_back(ScoredDoc{3, 1.0});
     sem.push_back(ScoredDoc{1, 0.9});
     sem.push_back(ScoredDoc{2, 0.8});
 
     FusionWeights even;
-    Vec<ScoredDoc> fused = fuse(kw, sem, even, 3, 5);
-    CHECK(fused.size() == 3);
-    CHECK(fused[0].chunk_index == 1);  // present in both lists wins
+    Vec<ScoredDoc> fused = fuse(kw, sem, even, 4, 5);
+    CHECK(fused.size() == 4);
+    CHECK(fused[0].chunk_index == 1);  // strong in both lists wins on merit
 
     // Weights are configurable and change the order: all-keyword ranks doc 0 first.
     FusionWeights kw_only;
     kw_only.keyword = 1.0;
     kw_only.semantic = 0.0;
-    fused = fuse(kw, sem, kw_only, 3, 5);
-    CHECK(fused.size() == 2);  // semantic-only doc 2 contributes nothing
+    fused = fuse(kw, sem, kw_only, 4, 5);
+    CHECK(fused.size() == 3);  // semantic-only doc 2 contributes nothing
     CHECK(fused[0].chunk_index == 0);
+    for (size_t i = 0; i < fused.size(); ++i)
+        CHECK(fused[i].chunk_index != 2);
 
     // Empty lists are fine.
     CHECK(fuse(Vec<ScoredDoc>(), Vec<ScoredDoc>(), even, 3, 5).size() == 0);
+
+    // A chunk that is the minimum of BOTH lists (normalized score 0) must
+    // appear once, not twice — membership isn't "accumulated score is 0".
+    Vec<ScoredDoc> kw2, sem2;
+    kw2.push_back(ScoredDoc{0, 8.0});
+    kw2.push_back(ScoredDoc{1, 4.0});   // keyword minimum
+    sem2.push_back(ScoredDoc{1, 0.5});  // semantic minimum too
+    sem2.push_back(ScoredDoc{2, 0.9});
+    fused = fuse(kw2, sem2, even, 5, 5);
+    size_t doc1_count = 0;
+    for (size_t i = 0; i < fused.size(); ++i)
+        if (fused[i].chunk_index == 1) ++doc1_count;
+    CHECK(doc1_count == 1);
 }
 
 // --- Vocabulary structures (Phase 3) ---------------------------------------------
@@ -968,6 +986,97 @@ static void test_weakness_scoring() {
     CHECK(next.size() == 1 && next[0].assessment_id == "C");
 }
 
+static void test_rerank_features_and_ordering() {
+    // c0 lecture[normalization], c1 notes[sql], c2 low-OCR handout[sql],
+    // c3 lecture[sql].
+    Vec<ChunkRecord> chunks;
+    add_tagged_chunk(chunks, "c0", "normalization");
+    add_tagged_chunk(chunks, "c1", "sql");
+    add_tagged_chunk(chunks, "c2", "sql");
+    add_tagged_chunk(chunks, "c3", "sql");
+    chunks[0].doc_type = "lecture";
+    chunks[1].doc_type = "notes";
+    chunks[2].doc_type = "handout_image";
+    chunks[2].ocr_confidence = 40.0;
+    chunks[3].doc_type = "lecture";
+
+    // Keyword: c0 max, c1 min. Semantic: c1 max, c2 min, c3 middle.
+    Vec<ScoredDoc> kw, sem;
+    kw.push_back(ScoredDoc{0, 8.0});
+    kw.push_back(ScoredDoc{1, 4.0});
+    sem.push_back(ScoredDoc{1, 0.9});
+    sem.push_back(ScoredDoc{2, 0.5});
+    sem.push_back(ScoredDoc{3, 0.7});
+
+    Vec<TopicScore> no_scores;
+    Vec<std::string> no_topics;
+
+    auto find = [](const Vec<RerankedDoc>& docs, uint32_t idx) -> const RerankedDoc* {
+        for (size_t i = 0; i < docs.size(); ++i)
+            if (docs[i].chunk_index == idx) return &docs[i];
+        return nullptr;
+    };
+
+    // Pool is the union of both lists; per-list min-max features, 0 if absent.
+    RerankWeights bm25_only;
+    bm25_only.bm25 = 1.0;
+    bm25_only.semantic = bm25_only.topic_match = 0.0;
+    bm25_only.type_prior = bm25_only.ocr_conf = bm25_only.weakness = 0.0;
+    Vec<RerankedDoc> out = rerank(kw, sem, chunks, no_scores, no_topics,
+                                  bm25_only, 10);
+    CHECK(out.size() == 4);
+    CHECK(out[0].chunk_index == 0 && out[0].score > 0.999);
+    CHECK(find(out, 1)->features.bm25 == 0.0);       // keyword minimum
+    CHECK(find(out, 1)->features.semantic == 1.0);   // semantic maximum
+    CHECK(find(out, 2)->features.bm25 == 0.0);       // absent from keyword
+    CHECK(find(out, 2)->features.semantic == 0.0);   // semantic minimum
+    CHECK(find(out, 3)->features.semantic > 0.499 &&
+          find(out, 3)->features.semantic < 0.501);
+    // Static features are computed regardless of the active weights.
+    CHECK(find(out, 0)->features.type_prior == 1.0);   // lecture
+    CHECK(find(out, 1)->features.type_prior == 0.8);   // notes
+    CHECK(find(out, 2)->features.ocr_conf > 0.399 &&
+          find(out, 2)->features.ocr_conf < 0.401);    // 40 / 100
+    CHECK(find(out, 0)->features.ocr_conf == 1.0);     // not OCR-derived
+
+    // topic_match = |tags ∩ query_topics| / |query_topics|, ties broken by
+    // chunk_index for deterministic output.
+    Vec<std::string> sql_topic;
+    sql_topic.push_back("sql");
+    RerankWeights topic_only;
+    topic_only.bm25 = topic_only.semantic = 0.0;
+    topic_only.topic_match = 1.0;
+    topic_only.type_prior = topic_only.ocr_conf = topic_only.weakness = 0.0;
+    out = rerank(kw, sem, chunks, no_scores, sql_topic, topic_only, 10);
+    CHECK(out[0].chunk_index == 1);  // sql-tagged, lowest index among ties
+    CHECK(find(out, 0)->features.topic_match == 0.0);
+    CHECK(find(out, 1)->features.topic_match == 1.0);
+
+    // Weakness: 1 − topic average, only when the weight opts in.
+    Vec<TopicScore> scores;
+    TopicScore sql_score;
+    sql_score.topic = "sql";
+    sql_score.average = 0.3;
+    sql_score.samples = 2;
+    scores.push_back(sql_score);
+    RerankWeights weak_only;
+    weak_only.bm25 = weak_only.semantic = weak_only.topic_match = 0.0;
+    weak_only.type_prior = weak_only.ocr_conf = 0.0;
+    weak_only.weakness = 1.0;
+    out = rerank(kw, sem, chunks, scores, no_topics, weak_only, 10);
+    CHECK(out[0].chunk_index == 1);  // weak sql topic, lowest index of ties
+    CHECK(find(out, 1)->features.weakness > 0.699 &&
+          find(out, 1)->features.weakness < 0.701);
+    CHECK(find(out, 0)->features.weakness == 0.0);  // no score for its topic
+    out = rerank(kw, sem, chunks, scores, no_topics, bm25_only, 10);
+    CHECK(find(out, 1)->features.weakness == 0.0);  // weight 0 → not computed
+
+    // k truncates; empty lists are fine.
+    CHECK(rerank(kw, sem, chunks, no_scores, no_topics, bm25_only, 2).size() == 2);
+    CHECK(rerank(Vec<ScoredDoc>(), Vec<ScoredDoc>(), chunks, no_scores,
+                 no_topics, bm25_only, 5).size() == 0);
+}
+
 static void test_revision_pack_composes_existing_pieces() {
     Vec<ChunkRecord> chunks;
     add_tagged_chunk(chunks, "q1", "normalization");
@@ -1036,6 +1145,7 @@ int main(int argc, char** argv) {
     test_concept_graph_build_and_traversals();
     test_concept_graph_dijkstra_and_manual_edges();
     test_weakness_scoring();
+    test_rerank_features_and_ordering();
     test_revision_pack_composes_existing_pieces();
     if (g_failures == 0) {
         std::printf("OK: %d checks passed\n", g_checks);
