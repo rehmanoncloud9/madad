@@ -64,8 +64,12 @@ def query_engine(request: dict, engine_path: str = DEFAULT_ENGINE,
 def search(query_text: str, course: str, mode: str = "hybrid", k: int = 5,
            embedder=None, engine_path: str = DEFAULT_ENGINE,
            data_dir: str = "data", ann: str | None = None,
-           fusion: dict | None = None) -> dict:
-    """High-level search: embed if the mode needs it, then drive the Engine."""
+           fusion: dict | None = None, rerank: dict | None = None) -> dict:
+    """High-level search: embed if the mode needs it, then drive the Engine.
+
+    `rerank` (hybrid only, contract A.4) enables the Engine's feature-based
+    re-ranker: {"weights": {...}, "query_topics": [...], "explain_features"}.
+    """
     request = {"mode": mode, "course": course, "k": k, "query_text": query_text}
     if mode in ("semantic", "hybrid"):
         if embedder is None:
@@ -77,4 +81,8 @@ def search(query_text: str, course: str, mode: str = "hybrid", k: int = 5,
         request["ann"] = ann
     if fusion:
         request["fusion"] = fusion
+    if rerank:
+        if mode != "hybrid":
+            raise EngineClientError("rerank is only valid with mode 'hybrid'")
+        request["rerank"] = rerank
     return query_engine(request, engine_path=engine_path, data_dir=data_dir)

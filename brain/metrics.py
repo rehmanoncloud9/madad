@@ -1,12 +1,14 @@
 """From-scratch evaluation metrics (graded CS272 artifact — no metric
 libraries, per docs/ENGINEERING_RULES.md).
 
-IR metrics (retrieval evaluation): recall@K, MRR.
+IR metrics (retrieval evaluation): recall@K, MRR, nDCG@K.
 ML metrics (classifier evaluation): accuracy, per-class precision/recall/F1
 (macro-averaged), confusion matrix.
 """
 
 from __future__ import annotations
+
+import math
 
 
 # ---------------------------------------------------------------------------
@@ -29,6 +31,21 @@ def reciprocal_rank(expected_ids: list, retrieved_ids: list) -> float:
         if r in expected:
             return 1.0 / i
     return 0.0
+
+
+def ndcg_at_k(expected_ids: list, retrieved_ids: list, k: int) -> float:
+    """Binary-relevance nDCG@K: rewards putting relevant items EARLY, unlike
+    recall@K which only checks presence. DCG = Σ rel_i / log2(i + 1) over
+    ranks i = 1..K; normalized by the ideal DCG (all relevant items first).
+    """
+    if not expected_ids:
+        raise ValueError("nDCG@k needs at least one expected item")
+    expected = set(expected_ids)
+    dcg = sum(1.0 / math.log2(i + 1)
+              for i, r in enumerate(retrieved_ids[:k], start=1) if r in expected)
+    ideal = sum(1.0 / math.log2(i + 1)
+                for i in range(1, min(len(expected), k) + 1))
+    return dcg / ideal
 
 
 def mean(values: list) -> float:
@@ -76,3 +93,62 @@ def per_class_metrics(y_true: list, y_pred: list, labels: list) -> dict:
 def macro_f1(y_true: list, y_pred: list, labels: list) -> float:
     per_class = per_class_metrics(y_true, y_pred, labels)
     return mean([m["f1"] for m in per_class.values()])
+
+
+# ---------------------------------------------------------------------------
+# Clustering metrics (topic discovery, DESIGN_V2 F2): label-permutation-
+# invariant agreement between two partitions of the same items.
+# ---------------------------------------------------------------------------
+
+def _contingency(labels_a: list, labels_b: list) -> tuple:
+    if not labels_a or len(labels_a) != len(labels_b):
+        raise ValueError("clustering metrics need equal-length, non-empty "
+                         "label lists")
+    table: dict = {}
+    counts_a: dict = {}
+    counts_b: dict = {}
+    for a, b in zip(labels_a, labels_b):
+        table[(a, b)] = table.get((a, b), 0) + 1
+        counts_a[a] = counts_a.get(a, 0) + 1
+        counts_b[b] = counts_b.get(b, 0) + 1
+    return table, counts_a, counts_b
+
+
+def adjusted_rand_index(labels_a: list, labels_b: list) -> float:
+    """ARI: pair-counting agreement, chance-corrected (0 ≈ random, 1 =
+    identical partitions up to renaming). Hubert & Arabie 1985.
+    """
+    table, counts_a, counts_b = _contingency(labels_a, labels_b)
+    n = len(labels_a)
+
+    def comb2(x: int) -> float:
+        return x * (x - 1) / 2.0
+
+    index = sum(comb2(v) for v in table.values())
+    sum_a = sum(comb2(v) for v in counts_a.values())
+    sum_b = sum(comb2(v) for v in counts_b.values())
+    expected = sum_a * sum_b / comb2(n) if n > 1 else 0.0
+    max_index = (sum_a + sum_b) / 2.0
+    if max_index == expected:  # both partitions degenerate (all-one-cluster)
+        return 1.0
+    return (index - expected) / (max_index - expected)
+
+
+def normalized_mutual_info(labels_a: list, labels_b: list) -> float:
+    """NMI with sqrt normalization: MI / sqrt(H(A)·H(B)), in [0, 1]."""
+    table, counts_a, counts_b = _contingency(labels_a, labels_b)
+    n = len(labels_a)
+    mi = 0.0
+    for (a, b), n_ab in table.items():
+        mi += (n_ab / n) * math.log((n * n_ab) /
+                                    (counts_a[a] * counts_b[b]))
+
+    def entropy(counts: dict) -> float:
+        return -sum((c / n) * math.log(c / n) for c in counts.values())
+
+    h_a, h_b = entropy(counts_a), entropy(counts_b)
+    if h_a == 0.0 or h_b == 0.0:
+        # A constant partition carries no information; identical constants
+        # agree perfectly, anything else not at all.
+        return 1.0 if len(counts_a) == len(counts_b) == 1 else 0.0
+    return mi / math.sqrt(h_a * h_b)
