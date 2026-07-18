@@ -123,5 +123,36 @@ class TestWeightsArtifact(unittest.TestCase):
                 load_weights(tmp)
 
 
+class TestRerankWithQuality(unittest.TestCase):
+    def test_no_feedback_disables_quality_prior(self):
+        from brain.ranking import rerank_with_quality
+        with tempfile.TemporaryDirectory() as tmp:
+            rerank = rerank_with_quality("DBS", tmp)
+            self.assertNotIn("quality_priors", rerank)
+            self.assertEqual(rerank["weights"]["quality_prior"], 0.0)
+
+    def test_feedback_folds_in_map_and_weight(self):
+        from brain.feedback import log_feedback
+        from brain.ranking import DEFAULT_QUALITY_WEIGHT, rerank_with_quality
+        with tempfile.TemporaryDirectory() as tmp:
+            log_feedback(tmp, "DBS", "c1", "up", query="normalization")
+            log_feedback(tmp, "DBS", "c2", "down", query="normalization")
+            rerank = rerank_with_quality("DBS", tmp)
+            self.assertIn("quality_priors", rerank)
+            # c1 up-voted → above 0.5; c2 down-voted → below 0.5.
+            self.assertGreater(rerank["quality_priors"]["c1"], 0.5)
+            self.assertLess(rerank["quality_priors"]["c2"], 0.5)
+            self.assertEqual(rerank["weights"]["quality_prior"],
+                             DEFAULT_QUALITY_WEIGHT)
+
+    def test_other_courses_feedback_is_not_used(self):
+        from brain.feedback import log_feedback
+        from brain.ranking import rerank_with_quality
+        with tempfile.TemporaryDirectory() as tmp:
+            log_feedback(tmp, "OOP", "x", "up", query="jdbc")
+            rerank = rerank_with_quality("DBS", tmp)
+            self.assertNotIn("quality_priors", rerank)
+
+
 if __name__ == "__main__":
     unittest.main()

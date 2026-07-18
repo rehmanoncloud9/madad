@@ -28,12 +28,19 @@ from .evaluation import EvaluationError, load_questions
 from .metrics import mean, ndcg_at_k
 
 FEATURES = ("bm25", "semantic", "topic_match", "type_prior", "ocr_conf",
-            "weakness")
+            "weakness", "quality_prior")
 FITTED_FEATURES = ("bm25", "semantic", "topic_match", "type_prior", "ocr_conf")
 DEFAULT_WEIGHTS = {"bm25": 0.4, "semantic": 0.4, "topic_match": 0.1,
-                   "type_prior": 0.05, "ocr_conf": 0.05, "weakness": 0.0}
+                   "type_prior": 0.05, "ocr_conf": 0.05, "weakness": 0.0,
+                   "quality_prior": 0.0}
 HYBRID_BASELINE_WEIGHTS = {"bm25": 0.5, "semantic": 0.5, "topic_match": 0.0,
-                           "type_prior": 0.0, "ocr_conf": 0.0, "weakness": 0.0}
+                           "type_prior": 0.0, "ocr_conf": 0.0, "weakness": 0.0,
+                           "quality_prior": 0.0}
+# Default quality-prior weight when feedback learning is switched on (opt-in,
+# like weakness/study mode). Kept small: the prior only nudges chunks that
+# actually have feedback (all others sit at the neutral 0.5), so a light touch
+# is enough to sink repeatedly-unhelpful chunks without swamping relevance.
+DEFAULT_QUALITY_WEIGHT = 0.15
 WEIGHTS_FILE = "ranking_weights.json"
 GRID = (0.0, 0.05, 0.1, 0.2, 0.4, 0.8, 1.6)
 
@@ -83,6 +90,36 @@ def save_weights(weights: dict, data_dir: str = "data",
     with open(path, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2)
     return path
+
+
+def rerank_with_quality(course: str, data_dir: str = "data",
+                        weights: dict | None = None,
+                        quality_weight: float = DEFAULT_QUALITY_WEIGHT,
+                        query_topics: list | None = None,
+                        explain_features: bool = False) -> dict:
+    """Assemble a `rerank` object (contract A.4) that folds this course's
+    Beta-smoothed feedback into the ranker (DESIGN_V2 F13b, level 1).
+
+    The quality-prior map is PERSONAL (feedback.jsonl) and passed per query —
+    it never becomes an interface file. With no feedback yet, the map is
+    omitted and the quality weight is dropped to 0, so the ranker behaves
+    exactly as before (retrieval improves only once the user starts rating).
+    """
+    from .feedback import quality_priors
+
+    weights = dict(weights) if weights else load_weights(data_dir)
+    priors = quality_priors(data_dir, course)
+    rerank: dict = {"weights": weights}
+    if priors:
+        weights["quality_prior"] = quality_weight
+        rerank["quality_priors"] = priors
+    else:
+        weights["quality_prior"] = 0.0
+    if query_topics:
+        rerank["query_topics"] = list(query_topics)
+    if explain_features:
+        rerank["explain_features"] = True
+    return rerank
 
 
 # ---------------------------------------------------------------------------

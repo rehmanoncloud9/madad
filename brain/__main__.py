@@ -85,9 +85,14 @@ def cmd_query(args) -> int:
         if args.mode != "hybrid":
             print("error: --rerank needs --mode hybrid", file=sys.stderr)
             return 1
-        from .ranking import RankingError, load_weights
+        from .ranking import RankingError, load_weights, rerank_with_quality
         try:
-            rerank = {"weights": load_weights(args.data_dir)}
+            if args.use_feedback:
+                # DESIGN_V2 F13b level 1: fold the Beta-smoothed feedback
+                # quality prior into the ranker (personal, per-query).
+                rerank = rerank_with_quality(args.course, args.data_dir)
+            else:
+                rerank = {"weights": load_weights(args.data_dir)}
         except RankingError as e:
             print(f"error: {e}", file=sys.stderr)
             return 1
@@ -426,6 +431,27 @@ def cmd_fit_ranking(args) -> int:
     return 0
 
 
+def cmd_learn_online(args) -> int:
+    from .online import OnlineError, format_online_report, learn_online
+
+    embedder = None
+    if args.dev_hash_embedder:
+        from .features import HashEmbedder
+        print("WARNING: dev/test hash embedder — meaningless vectors",
+              file=sys.stderr)
+        embedder = HashEmbedder()
+    try:
+        report = learn_online(eval_dir=args.eval_dir, data_dir=args.data_dir,
+                              engine_path=args.engine, embedder=embedder,
+                              k=args.k, eta=args.eta, pool_k=args.pool_k,
+                              course=args.course)
+    except OnlineError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(format_online_report(report))
+    return 0
+
+
 def cmd_feedback(args) -> int:
     from .feedback import FeedbackError, log_feedback
 
@@ -596,6 +622,9 @@ def main(argv=None) -> int:
     p_query.add_argument("--rerank", action="store_true",
                          help="hybrid only: feature-based re-ranking with the "
                               "fitted weights (fit-ranking) or defaults")
+    p_query.add_argument("--use-feedback", action="store_true",
+                         help="with --rerank: fold this course's 👍/👎 feedback "
+                              "(quality prior, F13b) into the ranking")
     p_query.add_argument("--engine", default="engine/build/madad_engine.exe")
     p_query.add_argument("--data-dir", default="data")
     p_query.add_argument("--model", default="sentence-transformers/all-MiniLM-L6-v2")
@@ -777,6 +806,24 @@ def main(argv=None) -> int:
     p_fit.add_argument("--dev-hash-embedder", action="store_true",
                        help="TEST ONLY: model-free deterministic embedder")
     p_fit.set_defaults(func=cmd_fit_ranking)
+
+    p_online = sub.add_parser("learn-online",
+                              help="online LTR: nudge ranking weights from "
+                                   "feedback, rolled back if the eval set "
+                                   "regresses (F13b)")
+    p_online.add_argument("--eval-dir", default="evaluation")
+    p_online.add_argument("--data-dir", default="data")
+    p_online.add_argument("--engine", default="engine/build/madad_engine.exe")
+    p_online.add_argument("--course", default=None,
+                          help="restrict to one course's feedback (default: all)")
+    p_online.add_argument("-k", type=int, default=10,
+                          help="nDCG@k for the safety rail (default 10)")
+    p_online.add_argument("--eta", type=float, default=0.05,
+                          help="SGD step size (default 0.05)")
+    p_online.add_argument("--pool-k", type=int, default=50)
+    p_online.add_argument("--dev-hash-embedder", action="store_true",
+                          help="TEST ONLY: model-free deterministic embedder")
+    p_online.set_defaults(func=cmd_learn_online)
 
     p_fb = sub.add_parser("feedback",
                           help="log 👍/👎 on a search result (improves "
