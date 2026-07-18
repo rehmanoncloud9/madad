@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from .interface_files import DOC_TYPES, InterfaceFileError, read_registry
@@ -479,6 +480,42 @@ def cmd_ask(args) -> int:
     return 0
 
 
+def cmd_train_intent_router(args) -> int:
+    from .tutor import train_intent_router
+
+    report = train_intent_router(models_dir=args.models_dir)
+    print(f"intent router: {report['n_train']} train / {report['n_test']} test "
+         f"(authored question templates)")
+    print(f"  held-out accuracy: {report['accuracy']:.3f}  "
+         f"macro-F1: {report['macro_f1']:.3f}")
+    print(f"  saved to {args.models_dir}/intent_router.joblib")
+    return 0
+
+
+def cmd_tutor(args) -> int:
+    from .tutor import TutorError, format_tutor_response, load_intent_router, tutor
+
+    if args.dev_hash_embedder:
+        from .features import HashEmbedder
+        print("WARNING: dev/test hash embedder — meaningless vectors",
+              file=sys.stderr)
+        embedder = HashEmbedder()
+    else:
+        from .features import SentenceTransformerEmbedder
+        embedder = SentenceTransformerEmbedder()
+
+    intent_model = load_intent_router(os.path.join(args.data_dir, "models"))
+    try:
+        result = tutor(args.question, args.course, k=args.k, model=args.model,
+                       data_dir=args.data_dir, embedder=embedder,
+                       use_llm=not args.no_llm, intent_model=intent_model)
+    except TutorError as e:
+        print(f"Tutor: {e}", file=sys.stderr)
+        return 1
+    print(format_tutor_response(result))
+    return 0
+
+
 def cmd_register(args) -> int:
     from .quizzes import register_assessment
 
@@ -779,6 +816,32 @@ def main(argv=None) -> int:
     p_ask.add_argument("--dev-hash-embedder", action="store_true",
                        help="TEST ONLY: model-free deterministic embedder")
     p_ask.set_defaults(func=cmd_ask)
+
+    p_trainintent = sub.add_parser("train-intent-router",
+                                   help="train the tutor's intent classifier "
+                                        "(logistic regression on authored "
+                                        "question templates) and report "
+                                        "held-out accuracy")
+    p_trainintent.add_argument("--models-dir", default=os.path.join("data", "models"))
+    p_trainintent.set_defaults(func=cmd_train_intent_router)
+
+    p_tutor = sub.add_parser("tutor",
+                             help="intent-aware AI tutor: define/explain/"
+                                  "compare/example/eli5/summarize, graph-"
+                                  "augmented + mastery-anchored explanations, "
+                                  "TextRank extractive floor when no LLM is "
+                                  "reachable (Ollama optional)")
+    p_tutor.add_argument("question")
+    p_tutor.add_argument("--course", required=True)
+    p_tutor.add_argument("-k", type=int, default=8)
+    p_tutor.add_argument("--model", default="llama3.2")
+    p_tutor.add_argument("--no-llm", action="store_true",
+                         help="skip Ollama entirely, always use the "
+                              "extractive floor")
+    p_tutor.add_argument("--data-dir", default="data")
+    p_tutor.add_argument("--dev-hash-embedder", action="store_true",
+                         help="TEST ONLY: model-free deterministic embedder")
+    p_tutor.set_defaults(func=cmd_tutor)
 
     p_reg = sub.add_parser("register-assessment",
                            help="register an upcoming assessment (no marks yet)")
