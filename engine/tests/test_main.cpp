@@ -1223,6 +1223,33 @@ static void test_rerank_features_and_ordering() {
     out = rerank(kw, sem, chunks, scores, no_topics, bm25_only, 10);
     CHECK(find(out, 1)->features.weakness == 0.0);  // weight 0 → not computed
 
+    // Quality prior (contract A.4, DESIGN_V2 F13b): per-query chunk_id → [0,1]
+    // feedback map, opt-in like weakness; a chunk absent from the map scores
+    // the neutral 0.5.
+    Vec<std::string> quality_ids;
+    Vec<double> quality_values;
+    quality_ids.push_back("c1");
+    quality_values.push_back(0.9);   // c1 helped users
+    quality_ids.push_back("c3");
+    quality_values.push_back(0.1);   // c3 repeatedly failed them
+    RerankWeights quality_only;
+    quality_only.bm25 = quality_only.semantic = quality_only.topic_match = 0.0;
+    quality_only.type_prior = quality_only.ocr_conf = quality_only.weakness = 0.0;
+    quality_only.quality_prior = 1.0;
+    out = rerank(kw, sem, chunks, no_scores, no_topics, quality_only, 10,
+                 quality_ids, quality_values);
+    CHECK(out[0].chunk_index == 1);                    // highest prior (0.9)
+    CHECK(out[out.size() - 1].chunk_index == 3);       // lowest prior (0.1)
+    CHECK(find(out, 1)->features.quality_prior > 0.899 &&
+          find(out, 1)->features.quality_prior < 0.901);
+    CHECK(find(out, 3)->features.quality_prior > 0.099 &&
+          find(out, 3)->features.quality_prior < 0.101);
+    CHECK(find(out, 0)->features.quality_prior == 0.5);  // no feedback → neutral
+    // Weight 0 → prior not consulted (stays at the 0.0 default).
+    out = rerank(kw, sem, chunks, no_scores, no_topics, bm25_only, 10,
+                 quality_ids, quality_values);
+    CHECK(find(out, 1)->features.quality_prior == 0.0);
+
     // k truncates; empty lists are fine.
     CHECK(rerank(kw, sem, chunks, no_scores, no_topics, bm25_only, 2).size() == 2);
     CHECK(rerank(Vec<ScoredDoc>(), Vec<ScoredDoc>(), chunks, no_scores,

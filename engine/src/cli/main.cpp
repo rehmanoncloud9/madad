@@ -217,14 +217,15 @@ void append_result_json(std::string& out, const ChunkRecord& chunk,
     if (features) {
         // Contract A.4: explain_features exposes the per-feature values so
         // weight fitting can re-score candidates offline.
-        char buf[192];
+        char buf[224];
         std::snprintf(buf, sizeof(buf),
                       ",\"features\":{\"bm25\":%.4f,\"semantic\":%.4f,"
                       "\"topic_match\":%.4f,\"type_prior\":%.4f,"
-                      "\"ocr_conf\":%.4f,\"weakness\":%.4f}",
+                      "\"ocr_conf\":%.4f,\"weakness\":%.4f,"
+                      "\"quality_prior\":%.4f}",
                       features->bm25, features->semantic, features->topic_match,
                       features->type_prior, features->ocr_conf,
-                      features->weakness);
+                      features->weakness, features->quality_prior);
         out += buf;
     }
     out += "}";
@@ -266,6 +267,8 @@ int run_json_mode(const Options& opt) {
     bool use_rerank = false, explain_features = false;
     madad::RerankWeights rerank_weights;
     Vec<std::string> query_topics;
+    Vec<std::string> quality_ids;
+    Vec<double> quality_values;
     if (const JsonValue* r = req->get("rerank")) {
         use_rerank = true;
         if (const JsonValue* w = r->get("weights")) {
@@ -280,6 +283,22 @@ int run_json_mode(const Options& opt) {
                 w->getNumber("ocr_conf", rerank_weights.ocr_conf);
             rerank_weights.weakness =
                 w->getNumber("weakness", rerank_weights.weakness);
+            rerank_weights.quality_prior =
+                w->getNumber("quality_prior", rerank_weights.quality_prior);
+        }
+        // Personal feedback aggregate (contract A.4 quality_priors): a
+        // chunk_id → [0,1] object, parsed into parallel vectors.
+        if (const JsonValue* qp = r->get("quality_priors")) {
+            if (qp->type() != JsonValue::Object) {
+                delete req;
+                emit_json_error("bad_request",
+                                "rerank.quality_priors must be an object");
+                return 1;
+            }
+            for (size_t i = 0; i < qp->members().size(); ++i) {
+                quality_ids.push_back(qp->members()[i].key);
+                quality_values.push_back(qp->members()[i].value->asNumber());
+            }
         }
         if (const JsonValue* qt = r->get("query_topics")) {
             if (qt->type() != JsonValue::Array) {
@@ -630,7 +649,8 @@ int run_json_mode(const Options& opt) {
                     tscores = madad::topic_scores(loaded.index.chunks,
                                                   loaded.quizzes);
                 reranked = madad::rerank(kw, sem, loaded.index.chunks, tscores,
-                                         query_topics, rerank_weights, want);
+                                         query_topics, rerank_weights, want,
+                                         quality_ids, quality_values);
                 for (size_t i = 0; i < reranked.size(); ++i)
                     hits.push_back(ScoredDoc{reranked[i].chunk_index,
                                              reranked[i].score});

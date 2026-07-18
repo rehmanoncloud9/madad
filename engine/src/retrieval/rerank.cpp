@@ -46,7 +46,9 @@ Vec<RerankedDoc> rerank(const Vec<ScoredDoc>& keyword_hits,
                         const Vec<ChunkRecord>& chunks,
                         const Vec<TopicScore>& topic_scores,
                         const Vec<std::string>& query_topics,
-                        const RerankWeights& weights, size_t k) {
+                        const RerankWeights& weights, size_t k,
+                        const Vec<std::string>& quality_ids,
+                        const Vec<double>& quality_values) {
     const size_t ndocs = chunks.size();
     Vec<double> kw_norm;
     kw_norm.resize(ndocs);
@@ -100,12 +102,27 @@ Vec<RerankedDoc> rerank(const Vec<ScoredDoc>& keyword_hits,
             cand.features.weakness = clamp01(weakest);
         }
 
+        // Quality prior is opt-in like weakness: only when the weight is
+        // nonzero do we look up the chunk's feedback aggregate. The map is
+        // small (single-user feedback), so a linear scan over the pool is
+        // fine; an absent chunk scores the neutral 0.5 (contract A.4).
+        if (weights.quality_prior != 0.0) {
+            double qp = 0.5;
+            for (size_t j = 0; j < quality_ids.size(); ++j)
+                if (quality_ids[j] == chunk.chunk_id) {
+                    qp = clamp01(quality_values[j]);
+                    break;
+                }
+            cand.features.quality_prior = qp;
+        }
+
         cand.score = weights.bm25 * cand.features.bm25 +
                      weights.semantic * cand.features.semantic +
                      weights.topic_match * cand.features.topic_match +
                      weights.type_prior * cand.features.type_prior +
                      weights.ocr_conf * cand.features.ocr_conf +
-                     weights.weakness * cand.features.weakness;
+                     weights.weakness * cand.features.weakness +
+                     weights.quality_prior * cand.features.quality_prior;
         candidates.push_back(cand);
     }
 

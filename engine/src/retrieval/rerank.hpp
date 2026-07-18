@@ -17,7 +17,8 @@
 
 namespace madad {
 
-// Contract A.4 defaults; `weakness` is opt-in (nonzero enables study mode).
+// Contract A.4 defaults; `weakness` and `quality_prior` are opt-in (a nonzero
+// weight enables them — study mode and feedback learning respectively).
 struct RerankWeights {
     double bm25 = 0.4;
     double semantic = 0.4;
@@ -25,6 +26,7 @@ struct RerankWeights {
     double type_prior = 0.05;
     double ocr_conf = 0.05;
     double weakness = 0.0;
+    double quality_prior = 0.0;
 };
 
 // Per-candidate feature values, all in [0,1] (contract A.4 table).
@@ -35,6 +37,7 @@ struct RerankFeatures {
     double type_prior = 0.0;
     double ocr_conf = 0.0;
     double weakness = 0.0;
+    double quality_prior = 0.0;
 };
 
 struct RerankedDoc {
@@ -48,12 +51,17 @@ double doc_type_prior(const std::string& doc_type);
 
 // Re-rank the union of both hit lists down to the top k. `topic_scores` may
 // be empty (no quiz data, or weakness weight is zero); `query_topics` may be
-// empty (no query classification available).
+// empty (no query classification available). `quality_ids`/`quality_values`
+// are a parallel chunk_id → helpfulness map (contract A.4 `quality_priors`),
+// consulted only when the `quality_prior` weight is nonzero; both empty means
+// no feedback data (every chunk scores the neutral 0.5).
 Vec<RerankedDoc> rerank(const Vec<ScoredDoc>& keyword_hits,
                         const Vec<ScoredDoc>& semantic_hits,
                         const Vec<ChunkRecord>& chunks,
                         const Vec<TopicScore>& topic_scores,
                         const Vec<std::string>& query_topics,
-                        const RerankWeights& weights, size_t k);
+                        const RerankWeights& weights, size_t k,
+                        const Vec<std::string>& quality_ids = Vec<std::string>(),
+                        const Vec<double>& quality_values = Vec<double>());
 
 }  // namespace madad
