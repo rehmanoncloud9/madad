@@ -246,3 +246,25 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 **Disclosed simplifications (named, not hidden):** lexical word-fragment topic matching (`match_topics`), not NER; synthetic intent-router training set; code-aware tutoring (running/explaining code snippets) deferred; voice/TTS deferred to Phase 3.
 
 **→ F8 (AI tutor) COMPLETE.** Next per DESIGN_V2 §23: F13b online learning → F14 analytics/BKT → F15 OCR correction.
+
+## Phase 12 — F13b Online Learning from Feedback (2026-07-18)
+
+**Two learning levels over the F7 ranker, both cheap, no retraining (DESIGN_V2 §11).**
+
+**Level 1 — Bayesian chunk quality prior (contract + Engine + Brain):**
+- [x] **Contract (A.4, additive, format_version unchanged):** new `quality_prior` feature + `quality_priors` field — a `chunk_id → [0,1]` map passed *per query*, personal, never written to any interface file or `.madad` package; absent chunks score the neutral 0.5. Documented as opt-in and *not* fit against the eval set (which carries no feedback), like `weakness`
+- [x] **Engine:** `quality_prior` added to `RerankWeights`/`RerankFeatures`; `rerank()` takes a parallel `quality_ids`/`quality_values` map (defaulted, so all existing call sites compile unchanged), consulted only when the weight is nonzero (opt-in, zero-cost otherwise); `main.cpp` parses the `quality_priors` object via `JsonValue::members()` and emits the feature under `explain_features`. Engine **11088 checks pass** (6 new)
+- [x] **Brain:** `feedback.quality_priors()` (Beta(3,3)-smoothed, already shipped in F13a) feeds `ranking.rerank_with_quality()`, which folds the map + a light `DEFAULT_QUALITY_WEIGHT = 0.15` into the rerank object only when feedback exists; wired to `python -m brain query --rerank --use-feedback`
+- [x] **Verified on real DBS corpus:** logging 👍/👎 on real chunk_ids makes the Engine emit the smoothed prior (0.43 down / 0.57 up / 0.50 neutral) and, with accumulated feedback, **reorders a close-scored pair** (5×down/5×up flipped ranks 4↔5). A *single* vote deliberately does **not** flip a wide score gap (0.90 vs 0.22) — the α=β=3 prior + light weight is the "one 👎 can't nuke a chunk" design, confirmed rather than tuned away
+
+**Level 2 — online pairwise weight updates with the eval set as a safety rail (`brain/online.py`, pure Brain):**
+- [x] **Preference pairs** from the append-only feedback log: within one (course, query), every 👍 forms an ordered pair with every 👎 (φ⁺ ≻ φ⁻); logged rank carried for debiasing
+- [x] **Bounded pairwise SGD** (linear mini-RankNet): `w ← w + η·σ(−w·(φ⁺−φ⁻))·(φ⁺−φ⁻)`, numerically-stable sigmoid, per-weight clamp to `[0, 2]`. **Only `FITTED_FEATURES` move** — `weakness`/`quality_prior` are personal policy knobs, not relevance, so they stay pinned (unit-tested)
+- [x] **Position-bias debiasing:** each pair down-weighted by inverse propensity `1/log2(1+rank)` on the feedback rank
+- [x] **Safety rail (the report narrative):** `guarded_online_fit` re-runs the standing evaluation set after the updates and **rolls the weights back if nDCG@k regressed** — learning that hurts retrieval is auto-rejected. Feature vectors come from the Engine's `explain_features` (never recomputed in Python); everything is a pure replay over the log (idempotent)
+- [x] `python -m brain learn-online [--course X] [-k 10] [--eta …]` — **verified end-to-end on the real 23-question eval set:** 1 real preference pair, baseline nDCG@10 0.5011 → updated 0.5011 → **ACCEPTED** (a single pair correctly makes a negligible, non-regressing nudge). Weights artifact restored afterward; demo feedback removed (data/personal is gitignored)
+- [x] 230 brain tests (23 new across `test_online.py` + `test_ranking.py`)
+
+**Disclosed limitations (named, not hidden):** single-user feedback is sparse (Beta prior handles small counts but convergence is slow — hence the deliberately conservative weight/η); quality priors are personal and never travel in `.madad` packages (by design — they'd leak study behavior); feedback conflates "bad retrieval" with "bad source material" (a known, documented ambiguity in the design).
+
+**→ F13b (online learning) COMPLETE.** Next per DESIGN_V2 §23: F14 analytics/BKT → F15 OCR correction.
