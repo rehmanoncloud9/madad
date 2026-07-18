@@ -163,18 +163,27 @@ candidate is scored `Σ weight_f × feature_f` over these features, all in
 | `type_prior` | Fixed table: lecture 1.0, notes 0.8, past_paper 0.6, quiz 0.5, handout_image 0.4 |
 | `ocr_conf` | 1.0 for non-OCR chunks; `ocr_confidence / 100` clamped to [0, 1] otherwise |
 | `weakness` | `1 − topic average` from quiz-derived topic scores, max over the chunk's tags; 0 with no quiz data. Only computed when its weight is nonzero (opt-in "study mode") |
+| `quality_prior` | Beta-smoothed helpfulness of the chunk from user feedback (DESIGN_V2 F13), supplied per query in `quality_priors`; `0.5` (neutral) for any chunk with no feedback. Personal and opt-in like `weakness` — only computed when its weight is nonzero |
 
 The `rerank` object's fields, all optional:
 
 ```json
 {"weights": {"bm25": 0.4, "semantic": 0.4, "topic_match": 0.1,
-             "type_prior": 0.05, "ocr_conf": 0.05, "weakness": 0.0},
+             "type_prior": 0.05, "ocr_conf": 0.05, "weakness": 0.0,
+             "quality_prior": 0.0},
  "query_topics": ["normalization"],
+ "quality_priors": {"DBS-lec1-0007": 0.83, "DBS-lab2-0002": 0.21},
  "explain_features": false}
 ```
 
 Omitted weights take the defaults shown. `query_topics` carries the
 Brain-side query topic prediction — the Engine never classifies.
+`quality_priors` maps `chunk_id` → helpfulness in `[0, 1]` (the Brain's
+Beta-smoothed feedback aggregate); it is **personal** data passed per query,
+never written to any interface file or `.madad` package, and a chunk absent
+from the map scores the neutral `0.5`. `quality_prior` is set by feedback,
+not fit against the evaluation set (which carries no feedback), so — like
+`weakness` — the Brain pins its weight rather than tuning it.
 `explain_features: true` adds a `features` object (the per-feature values
 above) to every result, so weight fitting can re-score candidates offline
 without re-querying. Weight values are the caller's business (the Brain fits
