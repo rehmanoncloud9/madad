@@ -431,6 +431,19 @@ def cmd_fit_ranking(args) -> int:
     return 0
 
 
+def cmd_stats(args) -> int:
+    from .bkt import BKTError, format_stats, knowledge_state
+    from .scheduler import SchedulerError
+
+    try:
+        state = knowledge_state(args.course, args.data_dir)
+    except (BKTError, SchedulerError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(format_stats(args.course, state))
+    return 0
+
+
 def cmd_learn_online(args) -> int:
     from .online import OnlineError, format_online_report, learn_online
 
@@ -824,6 +837,13 @@ def main(argv=None) -> int:
     p_online.add_argument("--dev-hash-embedder", action="store_true",
                           help="TEST ONLY: model-free deterministic embedder")
     p_online.set_defaults(func=cmd_learn_online)
+
+    p_stats = sub.add_parser("stats",
+                             help="learning analytics: BKT knowledge state, "
+                                  "strengths/weak areas, BKT-vs-EWMA (F14)")
+    p_stats.add_argument("--course", required=True)
+    p_stats.add_argument("--data-dir", default="data")
+    p_stats.set_defaults(func=cmd_stats)
 
     p_fb = sub.add_parser("feedback",
                           help="log 👍/👎 on a search result (improves "
