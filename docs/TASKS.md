@@ -268,3 +268,22 @@ Checklist derived from the PRD, ordered by phase. Each task is small, has a chec
 **Disclosed limitations (named, not hidden):** single-user feedback is sparse (Beta prior handles small counts but convergence is slow — hence the deliberately conservative weight/η); quality priors are personal and never travel in `.madad` packages (by design — they'd leak study behavior); feedback conflates "bad retrieval" with "bad source material" (a known, documented ambiguity in the design).
 
 **→ F13b (online learning) COMPLETE.** Next per DESIGN_V2 §23: F14 analytics/BKT → F15 OCR correction.
+
+## Phase 13 — F14 Learning Analytics & Knowledge Evolution (2026-07-18)
+
+**brain/bkt.py — Bayesian Knowledge Tracing from scratch (the AI centerpiece).**
+- [x] **BKT two-state HMM per topic** (known/unknown) with the four classic params P(L0), P(T), P(S), P(G): Bayes forward update (`posterior_known`), no-forgetting learning transition (`apply_learning`), next-answer prediction (`predict_correct`), and the full P(known) trajectory (`forward_trajectory` — `pre` values for honest prequential prediction, `post` for the growth curve)
+- [x] **Baum-Welch EM from scratch** (`baum_welch`): scaled forward/backward, γ/ξ accumulation, M-step re-estimation with the structural known→known=1 constraint; S,G clamped below 0.5 for identifiability (can't converge to the hidden-state-swapped mirror). **Validated by a synthetic parameter-recovery test** (generate 400 sequences from known params → EM recovers them within a loose band)
+- [x] **From-scratch logistic learning-curve fit** `M(t)=1/(1+e^{−k(t−t0)})` by gradient descent — personal learning rate `k` per topic (feeds back into F6 time estimates)
+- [x] **Fenwick (binary-indexed) tree from scratch** for O(log n) range aggregates over the event timeline — the honest home for the tree structure (windowed correct-counts / mastery mass without rescanning the log, per DESIGN_V2 §12)
+- [x] **From-scratch next-answer-prediction metric + BKT-vs-EWMA baseline** (`next_answer_accuracy` vs `ewma_next_answer_accuracy`, same prequential protocol) — the report comparison table: does modeling learning over time beat F6's EWMA?
+- [x] Per-topic params use own EM at ≥20 obs, else pooled course params, else defaults; reuses F6's merged quiz+review event stream (`scheduler.topic_observations`), binarized at quality ≥ 0.5
+- [x] `python -m brain stats --course X` — strengths / weak areas (non-overlapping) / BKT-vs-EWMA. 246 brain tests (16 new)
+
+**Real-data-driven fix (found by running `brain stats` on the real OOP review log, not unit tests):**
+- [x] **Degenerate pooled EM on tiny data:** a single correct answer rendered `P(known)=1.00` — impossible under sane params (hand-check: one correct from L0=0.3 → ~0.69). Cause: `fit_course_params` ran Baum-Welch on just **4 total observations** and overfit to near-deterministic params. The design guards *per-topic* fits (min 20 obs) but not the *pooled* fit when the whole course is data-starved. Fixed: the pooled fit also requires ≥20 total observations, else sensible defaults (a confident-but-meaningless fit is worse than a prior). After the fix: java-basics 0.69 (1 correct), exceptions 0.12 (2 wrong) — correct
+- [x] Also fixed strengths/weak-areas overlapping on tiny topic sets (n shrinks so a topic can't be both)
+
+**Disclosed limitations (named, not hidden):** BKT-vs-EWMA on the *real* corpus is not yet meaningful — DBS quiz marks were lost (reports "no history"; user must re-enter), OOP has only 3 demo review entries, so params fall back to defaults and the comparison is cold-start noise at n=1–2. **The model is validated by the synthetic EM-recovery test**; real trajectories need weeks of usage (the design's own caveat). Classic BKT assumes no forgetting (F6's retention curve is the complement). Fenwick lives Brain-side (numpy-free pure Python) since it aggregates ephemeral personal analytics, not a persisted index — noted, not a graded Engine structure.
+
+**→ F14 (learning analytics / BKT) COMPLETE.** Next per DESIGN_V2 §23: F15 OCR post-correction → F4a dedup-on-import → F11a course router.

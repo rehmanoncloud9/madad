@@ -19,42 +19,22 @@ task below (from CLAUDE.md):
   no Claude co-author trailer. `data/` is gitignored.
 
 Done so far (v2): F7, F13a, F2, F1, F3, F17a (Phase 1); F5, F6, F9, F8, F13b
-(Phase 2). **Next up: F14.**
+(Phase 2). **Next up: F15.**
 
 ---
 
 ## Phase 2 — remaining (make Madad smart)
 
-### ▶ F14 — Learning Analytics & Knowledge Evolution (BKT)  — NEXT
-_Brain-only. DESIGN_V2 §12. ~1.5–2 weeks. The AI centerpiece for this stretch._
+### ✅ F14 — Learning Analytics & Knowledge Evolution (BKT) — DONE (2026-07-18)
+Shipped in `brain/bkt.py`: from-scratch BKT (Baum-Welch EM, validated by a
+synthetic parameter-recovery test), logistic learning-curve fit, a from-scratch
+Fenwick tree for range aggregates, and a from-scratch BKT-vs-EWMA next-answer
+metric. `brain stats --course X`. See [TASKS.md](TASKS.md) Phase 13 for the real
+bug found (degenerate EM on tiny data) and the honest limitations (real data too
+sparse yet; the model is validated on synthetic data).
 
-- [ ] **Event log** already partly exists (quiz attempts, review logs, flashcard
-      results): unify into one append-only `(timestamp, topic, item, correct,
-      response_quality)` stream in `data/personal/` (reuse F6's merged history).
-- [ ] **Bayesian Knowledge Tracing from scratch** (`brain/bkt.py`): hidden
-      known/unknown state per (topic); params P(L₀), P(T), P(S), P(G); forward
-      update after each observation; **EM fit** over the user's own history.
-      Fall back to course-level pooled params below ~20 observations per topic.
-- [ ] **From-scratch logistic learning-curve fit** `M(t)=1/(1+e^{−k(t−t₀)})` per
-      topic (gradient descent) → personal learning-rate `k` insight feeds F6's
-      time estimates.
-- [ ] **Fenwick (binary-indexed) tree** over the event timeline for O(log n)
-      range aggregates — the honest home for the tree structure; powers growth
-      plots without rescanning. (Engine or Brain? Keep it Brain-side numpy: it's
-      analytics over personal data, not a persisted index — but note the choice.)
-- [ ] **From-scratch metrics:** next-answer prediction accuracy; **BKT vs. F6
-      EWMA** baseline comparison table (the report deliverable). Add to
-      `brain/metrics.py`; do NOT use a library metric.
-- [ ] CLI: `python -m brain stats [--course X]` → strengths/weak-areas/growth
-      (text sparkline is fine; GUI is a thin later layer).
-- [ ] Verify on real DBS/OOP marks + review logs; seed the demo from existing
-      usage data and **disclose** it. Record findings in TASKS.md, update memory.
-- [ ] **Watch-outs:** classic BKT assumes no forgetting (note it; F6's retention
-      curve is the complement); EM needs enough observations (pooled fallback).
-
-### F15 — OCR Post-Correction ("AI Notes Improvement")
-_Brain-heavy + one graded structure. DESIGN_V2 §13. ~1.5 weeks. Independent of
-F14 — can slot earlier if scanned-doc pain justifies it._
+### ▶ F15 — OCR Post-Correction ("AI Notes Improvement") — NEXT
+_Brain-heavy + one graded structure. DESIGN_V2 §13. ~1.5 weeks._
 
 - [ ] **BK-tree from scratch** keyed by **weighted Levenshtein** (OCR confusion
       costs: 0↔o, 1↔l/i, rn↔m, 5↔s cheap; others expensive). Triangle-inequality

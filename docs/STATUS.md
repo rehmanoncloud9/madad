@@ -1,6 +1,6 @@
 # Madad — Project Status Snapshot
 
-_Last updated: 2026-07-18 · HEAD `1a39e12` · branch `main` (102 commits)_
+_Last updated: 2026-07-18 · branch `main`_
 
 A one-page "where we stand right now." For scope see [Madad_PRD_v2.md](../Madad_PRD_v2.md)
 and [DESIGN_V2.md](DESIGN_V2.md); for the detailed per-feature build log with
@@ -20,7 +20,7 @@ structures and trained classifiers are the graded artifacts.
 
 | Signal | Status |
 |---|---|
-| Brain unit tests | **230 passing** (27 modules, 17 test files) |
+| Brain unit tests | **246 passing** (28 modules, 18 test files) |
 | Engine self-tests | **11,088 checks passing** (`engine\build.bat test`) |
 | Evaluation set | 23 questions; retrieval baseline **nDCG@10 ≈ 0.50** (hybrid), recall@5 ≈ 0.50 |
 | Real corpus | 11 courses / ~39k chunks ingested; **DBS + OOP fully tagged** and used for all verification |
@@ -49,22 +49,22 @@ discovery · F1 course detection · F3 `.madad` packages · F17a universal impor
 | F9 flashcards & MCQ quizzes | ✅ Complete |
 | F8 AI tutor (intent router, anchored explanations, TextRank) | ✅ Complete |
 | F13b online learning (quality prior + online LTR) | ✅ Complete |
-| **F14 learning analytics / BKT** | ⏭️ **NEXT** |
-| F15 OCR correction | ⏳ Planned |
+| F14 learning analytics / BKT (Baum-Welch EM, Fenwick, BKT-vs-EWMA) | ✅ Complete |
+| **F15 OCR post-correction** | ⏭️ **NEXT** |
+| F4a dedup-on-import · F11a course router | ⏳ Planned |
 
 ## Most recent work (this session)
 
-- **F8 AI tutor** finished and verified on the real corpus; fixed 4 real
-  extraction bugs (line-wrap truncation, missing article in definitions, exact-
-  and near-duplicate sentence selection via a Jaccard filter).
-- **F13b online learning** built end-to-end:
-  - *Level 1 — quality prior:* contract + Engine feature + Brain wiring; the
-    Engine now folds Beta-smoothed 👍/👎 feedback into ranking per query (personal,
-    never packaged). Verified it reorders a close pair after repeated feedback and
-    (by design) resists a single vote against a wide score gap.
-  - *Level 2 — online LTR:* bounded pairwise SGD with position-bias debiasing and
-    an **eval-set safety rail that rolls weights back on nDCG regression**.
-    Verified end-to-end (`brain learn-online`) on the real 23-question set.
+- **F8 AI tutor** finished and verified; fixed 4 real extraction bugs (line-wrap
+  truncation, missing article, exact- and near-duplicate sentence selection).
+- **F13b online learning:** quality prior folded into the ranker (contract +
+  Engine + Brain) + online pairwise LTR with an **eval-set safety rail that
+  rolls weights back on nDCG regression**. Verified end-to-end on real data.
+- **F14 learning analytics (BKT):** Bayesian Knowledge Tracing from scratch —
+  **Baum-Welch EM** (validated by a synthetic parameter-recovery test), logistic
+  learning-curve fit, a **Fenwick tree** for range aggregates, and a from-scratch
+  **BKT-vs-EWMA** next-answer metric. `brain stats` runs on the real corpus; a
+  real-data run caught and fixed a degenerate-EM-on-tiny-data bug.
 
 ## How to run the important things
 
@@ -85,6 +85,9 @@ python -m brain train-intent-router                         # one-time, builds i
 # Feedback → online learning
 python -m brain feedback --course DBS --chunk <id> --signal up --query "normalization"
 python -m brain learn-online --course DBS                   # safety-railed weight update
+
+# Learning analytics (BKT knowledge state, strengths/weak areas, BKT vs EWMA)
+python -m brain stats --course OOP
 
 # Evaluation + ranking fit + GUI
 python -m brain evaluate
@@ -124,11 +127,13 @@ without retrieved sources.
 
 ## What's next (per DESIGN_V2 §23 build order)
 
-1. **F14 — learning analytics & knowledge evolution (BKT):** model mastery over
-   time; strengths/weaknesses dashboard view. Reuses F6 mastery history + the
-   graph; no new Engine structures expected.
-2. **F15 — OCR correction:** confidence-guided cleanup of low-confidence OCR
-   chunks before they enter ranking.
-3. **Report + demo prep (user):** extend eval set toward 50, convert the two
-   report drafts (`reports/CS250_Engine_Report.md`, `CS272_Brain_Report.md`) to
-   the instructor format, feature-freeze, rehearse the standalone demos.
+See [FUTURE_TASKS.md](FUTURE_TASKS.md) for the full checklist to project end.
+
+1. **F15 — OCR post-correction:** BK-tree + weighted Levenshtein + from-scratch
+   bigram LM; overlay-with-provenance; measure retrieval recall on scanned docs
+   before/after.
+2. **F4a dedup-on-import** (MinHash/LSH + Union-Find + Bloom) · **F11a course
+   router + LRU shard cache**.
+3. **Report + demo prep (user):** extend eval set toward 50, re-enter DBS marks,
+   convert the two report drafts to the instructor format, feature-freeze,
+   rehearse the standalone demos.
