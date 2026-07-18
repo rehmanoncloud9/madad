@@ -37,7 +37,7 @@ def _full_texts(course: str, data_dir: str, chunk_ids: list) -> dict:
             if c.chunk_id in wanted}
 
 
-def _ollama_generate(prompt: str, model: str, timeout: float = 300.0) -> str:
+def ollama_generate(prompt: str, model: str, timeout: float = 300.0) -> str:
     body = json.dumps({"model": model, "prompt": prompt,
                        "stream": False}).encode("utf-8")
     request = urllib.request.Request(
@@ -60,7 +60,7 @@ def _ollama_generate(prompt: str, model: str, timeout: float = 300.0) -> str:
 
 def ask(question: str, course: str, k: int = 5, model: str = DEFAULT_MODEL,
         data_dir: str = "data", engine_path: str = "engine/build/madad_engine.exe",
-        embedder=None, _search=search, _generate=_ollama_generate) -> dict:
+        embedder=None, _search=search, _generate=ollama_generate) -> dict:
     """Returns {"answer": str, "sources": [result dicts]}. Raises AskError."""
     try:
         response = _search(question, course, mode="hybrid", k=k,
