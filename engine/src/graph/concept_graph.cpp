@@ -22,6 +22,7 @@ uint32_t ConceptGraph::intern(const std::string& topic) {
     topics_.push_back(topic);
     adjacency_.push_back(Vec<GraphEdge>());
     prereq_adjacency_.push_back(Vec<PrereqEdge>());
+    prereq_reverse_dirty_ = true;
     return id;
 }
 
@@ -80,6 +81,7 @@ void ConceptGraph::add_prerequisite(uint32_t from, uint32_t to,
     e.manual = manual;
     prereq_adjacency_[from].push_back(e);
     ++prereq_count_;
+    prereq_reverse_dirty_ = true;
 }
 
 void ConceptGraph::build_from_chunks(const Vec<ChunkRecord>& chunks) {
@@ -89,6 +91,7 @@ void ConceptGraph::build_from_chunks(const Vec<ChunkRecord>& chunks) {
     prereq_adjacency_.clear();
     edge_count_ = 0;
     prereq_count_ = 0;
+    prereq_reverse_dirty_ = true;
 
     // Pass 1: count co-occurring pairs per chunk into a pair-keyed table.
     HashTable<uint32_t> pair_counts;
@@ -284,14 +287,24 @@ LearningPath ConceptGraph::dijkstra(const std::string& from,
     return path;
 }
 
-Vec<std::string> ConceptGraph::prerequisites_of(const std::string& topic) const {
-    require(topic);  // validate; the edges point INTO `topic`, so scan sources
-    uint32_t target = *topic_ids_.find(topic);
-    Vec<std::string> out;
+void ConceptGraph::ensure_prereq_reverse() const {
+    if (!prereq_reverse_dirty_) return;
+    prereq_reverse_.clear();
+    prereq_reverse_.resize(prereq_adjacency_.size());
     for (size_t from = 0; from < prereq_adjacency_.size(); ++from)
         for (size_t i = 0; i < prereq_adjacency_[from].size(); ++i)
-            if (prereq_adjacency_[from][i].to == target)
-                out.push_back(topics_[from]);
+            prereq_reverse_[prereq_adjacency_[from][i].to].push_back(
+                static_cast<uint32_t>(from));
+    prereq_reverse_dirty_ = false;
+}
+
+Vec<std::string> ConceptGraph::prerequisites_of(const std::string& topic) const {
+    require(topic);  // validate; reverse index holds edges pointing INTO it
+    ensure_prereq_reverse();
+    uint32_t target = *topic_ids_.find(topic);
+    Vec<std::string> out;
+    for (size_t i = 0; i < prereq_reverse_[target].size(); ++i)
+        out.push_back(topics_[prereq_reverse_[target][i]]);
     return out;
 }
 
@@ -387,10 +400,12 @@ Vec<double> ConceptGraph::pagerank(double damping, int iterations) const {
         for (size_t i = 0; i < n; ++i)
             if (out_weight[i] <= 0.0) dangling_mass += rank[i];
 
-        Vec<double> next;
+        // Ping-pong between two buffers instead of allocating a fresh one
+        // every iteration (50 allocations per call at the default budget).
+        Vec<double>& next = pagerank_scratch_;
         next.resize(n);
         double base = (1.0 - damping) / static_cast<double>(n) +
-                     damping * dangling_mass / static_cast<double>(n);
+                      damping * dangling_mass / static_cast<double>(n);
         for (size_t i = 0; i < n; ++i) next[i] = base;
 
         for (size_t j = 0; j < n; ++j) {

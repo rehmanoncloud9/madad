@@ -181,10 +181,16 @@ def train_all(courses: list, embedder=None, reports_dir: str = "reports",
     fitted = {}
 
     classical = [
-        ("logreg", lambda: LogisticRegression(max_iter=2000)),
-        ("svm", lambda: LinearSVC()),
+        # class_weight="balanced": real label sets skew (some topics have
+        # far fewer examples), which drags macro-F1 down even when accuracy
+        # looks fine. Balanced weighting re-normalizes per class so rare
+        # topics stay learnable; on balanced data it is a no-op.
+        ("logreg", lambda: LogisticRegression(max_iter=2000,
+                                              class_weight="balanced")),
+        ("svm", lambda: LinearSVC(class_weight="balanced")),
         ("random_forest", lambda: RandomForestClassifier(
-            n_estimators=200, random_state=SPLIT_SEED)),
+            n_estimators=200, random_state=SPLIT_SEED,
+            class_weight="balanced_subsample")),
     ]
     for name, make in classical:
         for feat, x_train, x_test in (("tfidf", tfidf_train, tfidf_test),

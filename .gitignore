@@ -12,6 +12,7 @@ venv/
 
 # C++ build outputs
 engine/build/
+build/
 *.o
 *.obj
 *.exe
@@ -19,9 +20,13 @@ engine/build/
 *.lib
 *.pdb
 
+# Toolchains / Vendor
+w64devkit/
+
 # Editors / OS
 .claude/
 .vscode/
 .idea/
 Thumbs.db
 .DS_Store
+

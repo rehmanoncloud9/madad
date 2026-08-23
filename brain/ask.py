@@ -30,8 +30,15 @@ class AskError(Exception):
 
 
 def _full_texts(course: str, data_dir: str, chunk_ids: list) -> dict:
-    """Snippet → full text upgrade: the Brain may read its own chunk files."""
+    """Snippet → full text upgrade: the Brain may read its own chunk files.
+
+    A missing chunk file degrades to snippet-only context (the sources are
+    still real Engine hits — the hard rule only forbids answering with NO
+    retrieval). A corrupt file (checksum/version mismatch) fails loud.
+    """
     path = os.path.join(data_dir, "courses", course, "chunks.jsonl")
+    if not os.path.exists(path):
+        return {}
     wanted = set(chunk_ids)
     return {c.chunk_id: c.text for c in read_chunk_file(path)
             if c.chunk_id in wanted}
@@ -58,10 +65,46 @@ def ollama_generate(prompt: str, model: str, timeout: float = 300.0) -> str:
             f"(--model).") from e
 
 
+_CITATION_RE = None  # compiled lazily to keep import time flat
+
+
+def validate_citations(answer: str, n_sources: int) -> dict:
+    """Check the answer's [n] citations actually reference retrieved sources.
+
+    Returns {"cited": [...], "valid": bool}. An answer that cites ONLY
+    out-of-range indexes (or mixes citations with none valid) is flagged
+    invalid — callers can refuse or warn instead of shipping a hallucinated
+    reference list. An answer with no citations at all is allowed only when
+    it is the exact refusal string.
+    """
+    import re as _re
+
+    global _CITATION_RE
+    if _CITATION_RE is None:
+        _CITATION_RE = _re.compile(r"\[(\d+)\]")
+
+    cited = sorted({int(m.group(1))
+                    for m in _CITATION_RE.finditer(answer)})
+    valid = all(1 <= c <= n_sources for c in cited)
+    if not cited:
+        refusal = "The retrieved material does not answer this."
+        valid = answer.strip() == refusal
+    return {"cited": cited, "valid": bool(valid)}
+
+
 def ask(question: str, course: str, k: int = 5, model: str = DEFAULT_MODEL,
         data_dir: str = "data", engine_path: str = "engine/build/madad_engine.exe",
-        embedder=None, _search=search, _generate=ollama_generate) -> dict:
-    """Returns {"answer": str, "sources": [result dicts]}. Raises AskError."""
+        embedder=None, history=None, min_top_score: float = 0.0,
+        _search=search, _generate=ollama_generate) -> dict:
+    """Returns {"answer": str, "sources": [result dicts], "citations": {...}}.
+
+    `history` (optional) is a list of prior {"question", "answer"} turns from
+    brain/session.StudySession — up to 3 are replayed so follow-up questions
+    ("and how is that different from BCNF?") resolve their referents.
+    `min_top_score` (answerability gate): when the best retrieval score sits
+    below it, refuse BEFORE calling the LLM — the material exists but clearly
+    doesn't answer the question, and a forced answer would be noise.
+    Raises AskError."""
     try:
         response = _search(question, course, mode="hybrid", k=k,
                            embedder=embedder, engine_path=engine_path,
@@ -75,6 +118,11 @@ def ask(question: str, course: str, k: int = 5, model: str = DEFAULT_MODEL,
         raise AskError(
             "no relevant material found in this course — refusing to answer "
             "without sources (try rephrasing, or search directly)")
+    if min_top_score > 0.0 and float(sources[0].get("score", 0.0)) < min_top_score:
+        raise AskError(
+            f"closest match scores {sources[0].get('score', 0):.3f}, below "
+            f"the {min_top_score:.2f} answerability threshold — this course "
+            "probably doesn't cover it (try rephrasing, or search directly)")
 
     texts = _full_texts(course, data_dir, [s["chunk_id"] for s in sources])
     numbered = []
@@ -83,14 +131,26 @@ def ask(question: str, course: str, k: int = 5, model: str = DEFAULT_MODEL,
         numbered.append(f"[{i}] {s['source_file']} ({s['page_or_slide']}):\n{body}")
     context = "\n\n".join(numbered)
 
+    history_block = ""
+    if history:
+        turns = []
+        for h in history[-3:]:
+            q = (h.get("question") or "")[:200]
+            a = (h.get("answer") or "")[:400]
+            turns.append(f"Q: {q}\nA: {a}")
+        history_block = ("\n\nPREVIOUS TURNS (for resolving follow-ups; do "
+                         "not cite these):\n" + "\n".join(turns))
+
     prompt = (
         "You are a study assistant. Answer the student's question using ONLY "
         "the numbered course excerpts below. Cite the excerpts you use as [1], "
         "[2], etc. If the excerpts do not contain the answer, say exactly: "
         "\"The retrieved material does not answer this.\" Keep it under 150 "
-        f"words.\n\nEXCERPTS:\n{context}\n\nQUESTION: {question}\n\nANSWER:")
+        f"words.{history_block}\n\nEXCERPTS:\n{context}\n\nQUESTION: "
+        f"{question}\n\nANSWER:")
 
     answer = _generate(prompt, model).strip()
     if not answer:
         raise AskError("the model returned an empty answer")
-    return {"answer": answer, "sources": sources}
+    citations = validate_citations(answer, len(sources))
+    return {"answer": answer, "sources": sources, "citations": citations}

@@ -1,8 +1,8 @@
-// Madad Engine CLI — the primary graded interface (CS250).
+﻿// Madad Engine CLI â€” the primary graded interface (CS250).
 //
 // Two modes:
 //   interactive (default): query loop with course/mode switching and history.
-//   --json: reads ONE JSON request from stdin per contract §7
+//   --json: reads ONE JSON request from stdin per contract Â§7
 //           {mode, course, k, query_text, query_embedding?} and writes JSON
 //           results to stdout. stdout carries only JSON; logs go to stderr
 //           and the query log file.
@@ -26,8 +26,10 @@
 #include "../io/loaders.hpp"
 #include "../retrieval/hybrid.hpp"
 #include "../retrieval/keyword.hpp"
+#include "../retrieval/sample.hpp"
 #include "../retrieval/rerank.hpp"
 #include "../retrieval/tokenizer.hpp"
+#include "../vector/hnsw.hpp"
 #include "../vector/kdtree.hpp"
 #include "../vector/lsh.hpp"
 #include "../vocab/vocabulary.hpp"
@@ -81,6 +83,7 @@ struct LoadedCourse {
     madad::NormalizedVectors vectors;
     madad::KdTree kdtree;
     madad::Lsh lsh;
+    madad::Hnsw hnsw;
     madad::Vocabulary vocab;
     madad::ConceptGraph graph;
     Vec<madad::Assessment> quizzes;
@@ -123,19 +126,21 @@ struct LoadedCourse {
         if (force_rebuild) cache_note = "rebuild forced";
         if (!force_rebuild &&
             madad::load_course_cache(cache_path, source, vectors, index.chunks,
-                                     keyword, kdtree, lsh, cache_note)) {
+                                     keyword, kdtree, lsh, hnsw,
+                                     cache_note)) {
             from_cache = true;
         } else {
             index.chunks = madad::load_chunks(found->chunks_path);
             if (index.embeddings.count != index.chunks.size())
                 throw EngineError(
                     "course '" + course + "': embedding count does not match "
-                    "chunk count — index is corrupt; re-ingest");
+                    "chunk count â€” index is corrupt; re-ingest");
             keyword.build(index.chunks);
             kdtree.build(vectors);
             lsh.build(vectors);
+            hnsw.build(vectors);
             madad::save_course_cache(cache_path, index.chunks, keyword, kdtree,
-                                     lsh, source);
+                                     lsh, hnsw, source);
         }
         vocab.build(keyword);
         // Rebuilt every load (cheap tag scan): co-occurrence from chunk tags
@@ -172,12 +177,18 @@ struct LoadedCourse {
     }
 
     // Semantic top-k, filtered for flagged chunks (post-filter keeps the
-    // vector structures unaware of ranking policy).
+    // vector structures unaware of ranking policy). `lsh_probes` feeds the
+    // multi-probe LSH budget; `hnsw_ef` the HNSW beam width (0 = defaults).
     Vec<ScoredDoc> semantic(const float* unit_query, size_t k, bool use_lsh,
-                            bool include_flagged) const {
+                            bool use_hnsw, bool include_flagged,
+                            uint32_t lsh_probes = 0,
+                            uint32_t hnsw_ef = 0) const {
         size_t want = include_flagged ? k : k * 4 + 8;  // headroom for filtering
-        Vec<ScoredDoc> raw = use_lsh ? lsh.search(unit_query, want)
-                                     : kdtree.search(unit_query, want);
+        Vec<ScoredDoc> raw =
+            use_lsh
+                ? lsh.search(unit_query, want, lsh_probes)
+                : (use_hnsw ? hnsw.search(unit_query, want, hnsw_ef)
+                            : kdtree.search(unit_query, want));
         Vec<ScoredDoc> out;
         for (size_t i = 0; i < raw.size() && out.size() < k; ++i)
             if (include_flagged || !index.chunks[raw[i].chunk_index].low_confidence)
@@ -204,10 +215,13 @@ void emit_json_error(const std::string& code, const std::string& message) {
 
 void append_result_json(std::string& out, const ChunkRecord& chunk,
                         double score, const std::string& snippet,
-                        const madad::RerankFeatures* features = nullptr) {
+                        const madad::RerankFeatures* features = nullptr,
+                        const Vec<madad::TermContribution>* bm25_terms = nullptr,
+                        const Vec<madad::NeighborRef>* neighbors = nullptr) {
     char num[32];
     std::snprintf(num, sizeof(num), "%.4f", score);
     out += "{\"chunk_id\":\"" + madad::json_escape(chunk.chunk_id) + "\"";
+    out += ",\"course\":\"" + madad::json_escape(chunk.course_id) + "\"";
     out += ",\"source_file\":\"" + madad::json_escape(chunk.source_file) + "\"";
     out += ",\"page_or_slide\":\"" + madad::json_escape(chunk.page_or_slide) + "\"";
     out += ",\"doc_type\":\"" + madad::json_escape(chunk.doc_type) + "\"";
@@ -228,20 +242,104 @@ void append_result_json(std::string& out, const ChunkRecord& chunk,
                       features->weakness, features->quality_prior);
         out += buf;
     }
+    if (bm25_terms && bm25_terms->size()) {
+        // Contract A.4b explain_terms: per-term BM25 contribution breakdown.
+        out += ",\"bm25_terms\":[";
+        for (size_t i = 0; i < bm25_terms->size(); ++i) {
+            if (i) out += ",";
+            char c[32];
+            std::snprintf(c, sizeof(c), "%.4f", (*bm25_terms)[i].score);
+            out += "{\"term\":\"" + madad::json_escape((*bm25_terms)[i].term) +
+                   "\",\"score\":";
+            out += c;
+            out += "}";
+        }
+        out += "]";
+    }
+    if (neighbors && neighbors->size()) {
+        // Contract A.4b expand: same-file reading-order context.
+        out += ",\"neighbors\":[";
+        for (size_t i = 0; i < neighbors->size(); ++i) {
+            if (i) out += ",";
+            out += "{\"position\":" + std::to_string((*neighbors)[i].position);
+            out += ",\"chunk_id\":\"" + madad::json_escape((*neighbors)[i].chunk_id) + "\"";
+            out += ",\"page_or_slide\":\"" +
+                   madad::json_escape((*neighbors)[i].page_or_slide) + "\"}";
+        }
+        out += "]";
+    }
     out += "}";
 }
 
-int run_json_mode(const Options& opt) {
-    std::string input, line;
-    while (std::getline(std::cin, line)) {
-        input += line;
-        input += '\n';
+
+
+inline bool isdigit_char(char c) {
+    return c >= '0' && c <= '9';
+}
+
+// --- A.4d helpers -----------------------------------------------------------
+
+
+// Reading-order page comparison: digits inside page labels compare
+// numerically ("page 9" < "page 10"), everything else byte-wise.
+int natural_cmp(const std::string& a, const std::string& b) {
+    size_t i = 0, j = 0;
+    while (i < a.size() && j < b.size()) {
+        if (isdigit_char(a[i]) && isdigit_char(b[j])) {
+            unsigned long long va = 0, vb = 0;
+            while (i < a.size() && isdigit_char(a[i])) { va = va * 10 + (a[i]-'0'); ++i; }
+            while (j < b.size() && isdigit_char(b[j])) { vb = vb * 10 + (b[j]-'0'); ++j; }
+            if (va != vb) return va < vb ? -1 : 1;
+            continue;
+        }
+        if (a[i] != b[j]) return static_cast<unsigned char>(a[i]) <
+                                 static_cast<unsigned char>(b[j]) ? -1 : 1;
+        ++i; ++j;
     }
+    if (a.size() - i != b.size() - j)
+        return a.size() - i < b.size() - j ? -1 : 1;
+    return 0;
+}
+
+// --- Batch course cache -----------------------------------------------------
+//
+// The JSON protocol is one process per request by default (the contract's
+// subprocess model). For callers that issue many requests in one run
+// (NDJSON batch mode below), reloading the whole course per request wastes
+// the index-load budget: this cache pins the LoadedCourse per course for the
+// process lifetime and also carries the per-query fusion scratch buffers.
+class CourseCache {
+public:
+    explicit CourseCache(const Options& opt) : opt_(opt) {}
+    ~CourseCache() { delete loaded_; }
+    CourseCache(const CourseCache&) = delete;
+    CourseCache& operator=(const CourseCache&) = delete;
+
+    LoadedCourse& get(const std::string& course) {
+        if (!loaded_ || course != course_) {
+            delete loaded_;
+            loaded_ = new LoadedCourse();
+            loaded_->load(opt_, course);
+            course_ = course;
+        }
+        return *loaded_;
+    }
+
+    madad::FusionScratch fusion_scratch;
+
+private:
+    Options opt_;
+    LoadedCourse* loaded_ = nullptr;
+    std::string course_;
+};
+
+bool handle_json_request(const std::string& input, const Options& opt,
+                         CourseCache& cache) {
     std::string error;
     JsonValue* req = madad::json_parse(input, error);
     if (!req) {
         emit_json_error("bad_request", "request is not valid JSON: " + error);
-        return 1;
+        return false;
     }
 
     std::string mode = req->getString("mode");
@@ -262,6 +360,120 @@ int run_json_mode(const Options& opt) {
     if (const JsonValue* f = req->get("fusion")) {
         weights.keyword = f->getNumber("keyword", weights.keyword);
         weights.semantic = f->getNumber("semantic", weights.semantic);
+        // Additive v2 field: fusion.method selects the fusion algorithm.
+        std::string method = f->getString("method", "weighted");
+        if (method == "rrf") {
+            weights.method = madad::FusionMethod::ReciprocalRank;
+        } else if (method == "weighted") {
+            weights.method = madad::FusionMethod::WeightedSum;
+        } else {
+            delete req;
+            emit_json_error("bad_request",
+                            "fusion.method must be 'weighted' or 'rrf', got '" +
+                                method + "'");
+            return false;
+        }
+        weights.rrf_k = f->getNumber("rrf_k", weights.rrf_k);
+        if (weights.rrf_k <= 0.0) {
+            delete req;
+            emit_json_error("bad_request", "fusion.rrf_k must be positive");
+            return false;
+        }
+    }
+    // Additive v2 field: LSH multi-probe budget per table (Lv et al., VLDB
+    // 2007). 0 keeps the Engine default; 1 reproduces classic single-probe.
+    uint32_t ann_probes =
+        static_cast<uint32_t>(req->getNumber("ann_probes", 0));
+    if (ann_probes > 64) {
+        delete req;
+        emit_json_error("bad_request", "ann_probes must be at most 64");
+        return false;
+    }
+    // A.4d: HNSW beam width (the paper's ef).
+    uint32_t hnsw_ef = static_cast<uint32_t>(req->getNumber("hnsw_ef", 64));
+    if (hnsw_ef < 1 || hnsw_ef > 512) {
+        delete req;
+        emit_json_error("bad_request", "hnsw_ef must be between 1 and 512");
+        return false;
+    }
+    // A.4d: Maximal Marginal Relevance diversification strength.
+    double diversify_lambda = req->getNumber("diversify", 0.0);
+    if (diversify_lambda < 0.0 || diversify_lambda > 1.0) {
+        delete req;
+        emit_json_error("bad_request", "diversify must be between 0 and 1");
+        return false;
+    }
+    // A.4d: result ordering.
+    std::string sort_mode = req->getString("sort", "score");
+    if (sort_mode != "score" && sort_mode != "source") {
+        delete req;
+        emit_json_error("bad_request",
+                        "sort must be 'score' or 'source', got '" + sort_mode +
+                            "'");
+        return false;
+    }
+
+    // --- A.4b/A.4c additive search-refinement fields -------------------------
+    int offset = static_cast<int>(req->getNumber("offset", 0));
+    double min_score = req->getNumber("min_score", 0.0);
+    uint32_t expand = static_cast<uint32_t>(req->getNumber("expand", 0));
+    bool want_counts = false, want_explain_terms = false,
+         want_highlight = false, fuzzy_autocomplete = false;
+    if (const JsonValue* f = req->get("counts")) want_counts = f->asBool();
+    if (const JsonValue* f = req->get("explain_terms"))
+        want_explain_terms = f->asBool();
+    if (const JsonValue* f = req->get("highlight")) want_highlight = f->asBool();
+    if (const JsonValue* f = req->get("fuzzy"))
+        fuzzy_autocomplete = f->asBool();
+    std::string target_chunk_id = req->getString("chunk_id");
+    std::string random_topic = req->getString("topic");
+    double dup_threshold = req->getNumber("threshold", 0.98);
+    uint64_t sample_seed = static_cast<uint64_t>(req->getNumber("seed", 42));
+
+    Vec<std::string> phrases;
+    if (const JsonValue* ph = req->get("phrases")) {
+        if (ph->type() != JsonValue::Array) {
+            delete req;
+            emit_json_error("bad_request",
+                            "phrases must be an array of strings");
+            return false;
+        }
+        for (size_t i = 0; i < ph->items().size(); ++i) {
+            if (ph->items()[i]->type() != JsonValue::String) {
+                delete req;
+                emit_json_error("bad_request",
+                                "phrases must contain only strings");
+                return false;
+            }
+            phrases.push_back(ph->items()[i]->asString());
+        }
+    }
+
+    if (offset < 0) {
+        delete req;
+        emit_json_error("bad_request", "offset must be >= 0");
+        return false;
+    }
+    if (min_score < 0.0) {
+        delete req;
+        emit_json_error("bad_request", "min_score must be >= 0");
+        return false;
+    }
+    if (expand > 3) {
+        delete req;
+        emit_json_error("bad_request", "expand must be between 0 and 3");
+        return false;
+    }
+    if (mode == "more" && target_chunk_id.empty()) {
+        delete req;
+        emit_json_error("bad_request", "mode 'more' requires 'chunk_id'");
+        return false;
+    }
+    if (dup_threshold <= 0.0 || dup_threshold > 1.0) {
+        delete req;
+        emit_json_error("bad_request",
+                        "threshold must be in (0, 1] â€” cosine similarity scale");
+        return false;
     }
     // Optional rerank object (contract A.4, DESIGN_V2 F7); replaces fusion.
     bool use_rerank = false, explain_features = false;
@@ -287,13 +499,13 @@ int run_json_mode(const Options& opt) {
                 w->getNumber("quality_prior", rerank_weights.quality_prior);
         }
         // Personal feedback aggregate (contract A.4 quality_priors): a
-        // chunk_id → [0,1] object, parsed into parallel vectors.
+        // chunk_id â†’ [0,1] object, parsed into parallel vectors.
         if (const JsonValue* qp = r->get("quality_priors")) {
             if (qp->type() != JsonValue::Object) {
                 delete req;
                 emit_json_error("bad_request",
                                 "rerank.quality_priors must be an object");
-                return 1;
+                return false;
             }
             for (size_t i = 0; i < qp->members().size(); ++i) {
                 quality_ids.push_back(qp->members()[i].key);
@@ -305,7 +517,7 @@ int run_json_mode(const Options& opt) {
                 delete req;
                 emit_json_error("bad_request",
                                 "rerank.query_topics must be an array of strings");
-                return 1;
+                return false;
             }
             for (size_t i = 0; i < qt->items().size(); ++i) {
                 if (qt->items()[i]->type() != JsonValue::String) {
@@ -313,7 +525,7 @@ int run_json_mode(const Options& opt) {
                     emit_json_error(
                         "bad_request",
                         "rerank.query_topics must contain only strings");
-                    return 1;
+                    return false;
                 }
                 query_topics.push_back(qt->items()[i]->asString());
             }
@@ -328,7 +540,7 @@ int run_json_mode(const Options& opt) {
         if (e->type() != JsonValue::Array) {
             delete req;
             emit_json_error("bad_request", "query_embedding must be an array of numbers");
-            return 1;
+            return false;
         }
         embedding.reserve(e->items().size());
         for (size_t i = 0; i < e->items().size(); ++i) {
@@ -336,7 +548,7 @@ int run_json_mode(const Options& opt) {
                 delete req;
                 emit_json_error("bad_request",
                                 "query_embedding must contain only numbers");
-                return 1;
+                return false;
             }
             embedding.push_back(static_cast<float>(e->items()[i]->asNumber()));
         }
@@ -346,36 +558,47 @@ int run_json_mode(const Options& opt) {
 
     if (mode != "keyword" && mode != "semantic" && mode != "hybrid" &&
         mode != "graph" && mode != "autocomplete" && mode != "weakness" &&
-        mode != "revision") {
+        mode != "revision" && mode != "more" && mode != "stats" &&
+        mode != "duplicates" && mode != "random") {
         emit_json_error("bad_request",
                         "mode must be keyword|semantic|hybrid|graph|autocomplete|"
-                        "weakness|revision, got '" + mode + "'");
-        return 1;
+                        "weakness|revision|more|stats|duplicates|random, got '" +
+                            mode + "'");
+        return false;
     }
     if ((mode == "semantic" || mode == "hybrid") && !has_embedding) {
         // The Engine never embeds text (hard boundary); callers must send the vector.
         emit_json_error("bad_request",
                         "query_embedding is required for mode '" + mode + "'");
-        return 1;
+        return false;
     }
     if (course.empty()) {
         emit_json_error("bad_request", "course is required");
-        return 1;
+        return false;
     }
     if (k <= 0) {
         emit_json_error("bad_request", "k must be a positive integer");
-        return 1;
+        return false;
+    }
+    if (want_counts && course == "*") {
+        // Document frequencies are per-corpus; a global count would mix
+        // vocabularies. Fail loud rather than emit misleading numbers.
+        emit_json_error("bad_request",
+                        "counts is not supported with the global '*' scope");
+        return false;
     }
 
-    if (ann != "kdtree" && ann != "lsh") {
-        emit_json_error("bad_request", "ann must be 'kdtree' or 'lsh', got '" + ann + "'");
-        return 1;
+    if (ann != "kdtree" && ann != "lsh" && ann != "hnsw") {
+        emit_json_error("bad_request",
+                        "ann must be 'kdtree', 'lsh' or 'hnsw', got '" + ann +
+                            "'");
+        return false;
     }
     if (use_rerank && mode != "hybrid") {
         emit_json_error("bad_request",
                         "rerank is only valid with mode 'hybrid', got '" +
                             mode + "'");
-        return 1;
+        return false;
     }
     if (!graph_op.empty() && graph_op != "order" && graph_op != "mst" &&
         graph_op != "prereqs" && graph_op != "importance" &&
@@ -383,17 +606,34 @@ int run_json_mode(const Options& opt) {
         emit_json_error("bad_request",
                         "op must be order|mst|prereqs|importance|neighbors, "
                         "got '" + graph_op + "'");
-        return 1;
+        return false;
     }
     if ((graph_op == "prereqs" || graph_op == "neighbors") &&
         graph_from.empty()) {
         emit_json_error("bad_request", "op '" + graph_op + "' requires 'from'");
-        return 1;
+        return false;
+    }
+
+    // A.4b query syntax: strip negations before any tokenization happens.
+    madad::ParsedQuery parsed_query = madad::parse_query_syntax(query_text);
+
+    // A.4d: wildcards need a per-course vocabulary, so they are rejected
+    // under the global scope rather than silently ignored there.
+    if (course == "*" && parsed_query.text.find('*') != std::string::npos) {
+        emit_json_error("bad_request",
+                        "wildcard terms are not supported with the global "
+                        "'*' scope");
+        return false;
+    }
+    if (!sort_mode.empty() && sort_mode == "source" && course == "*") {
+        emit_json_error("bad_request",
+                        "sort 'source' applies within one course; use the "
+                        "default score ordering for the '*' scope");
+        return false;
     }
 
     try {
-        LoadedCourse loaded;
-        loaded.load(opt, course);
+        LoadedCourse& loaded = cache.get(course);
 
         if (mode == "graph") {
             QueryTimer timer;
@@ -519,13 +759,13 @@ int run_json_mode(const Options& opt) {
                 }
             } catch (const EngineError& e) {
                 emit_json_error("bad_request", e.what());
-                return 1;
+                return false;
             }
             out += "}";
             log_query(opt, mode, course, timer.elapsed_ms(), 0,
                       graph_from + (graph_to.empty() ? "" : " -> " + graph_to));
             std::cout << out << std::endl;
-            return 0;
+            return true;
         }
         if (mode == "weakness") {
             Vec<madad::TopicScore> scores =
@@ -548,7 +788,7 @@ int run_json_mode(const Options& opt) {
             }
             out += "]}";
             std::cout << out << std::endl;
-            return 0;
+            return true;
         }
         if (mode == "revision") {
             madad::RevisionPack pack = madad::build_revision_pack(
@@ -594,12 +834,24 @@ int run_json_mode(const Options& opt) {
             append_chunks(pack.questions);
             out += "]}";
             std::cout << out << std::endl;
-            return 0;
+            return true;
         }
         if (mode == "autocomplete") {
             QueryTimer timer;
             Vec<madad::Suggestion> sugg =
                 loaded.vocab.autocomplete(query_text, static_cast<size_t>(k));
+            // A.4b fuzzy: top up with 1-edit vocabulary neighbors when the
+            // prefix alone comes back short (typo-tolerant completion).
+            if (fuzzy_autocomplete) {
+                Vec<madad::Suggestion> near = loaded.vocab.nearby(query_text, 1);
+                for (size_t i = 0;
+                     i < near.size() && sugg.size() < static_cast<size_t>(k); ++i) {
+                    bool dup = false;
+                    for (size_t s = 0; s < sugg.size(); ++s)
+                        if (sugg[s].term == near[i].term) { dup = true; break; }
+                    if (!dup) sugg.push_back(near[i]);
+                }
+            }
             double ms = timer.elapsed_ms();
             log_query(opt, mode, course, ms, sugg.size(), query_text);
             std::string out = "{\"ok\":true,\"mode\":\"autocomplete\",\"suggestions\":[";
@@ -610,8 +862,64 @@ int run_json_mode(const Options& opt) {
             }
             out += "]}";
             std::cout << out << std::endl;
-            return 0;
+            return true;
         }
+        if (mode == "stats") {
+            // A.4c read-only introspection for dashboards and brain doctor.
+            uint32_t flagged = 0;
+            for (size_t i = 0; i < loaded.index.chunks.size(); ++i)
+                if (loaded.index.chunks[i].low_confidence) ++flagged;
+            std::string out = "{\"ok\":true,\"mode\":\"stats\"";
+            out += ",\"chunks\":" + std::to_string(loaded.index.chunks.size());
+            out += ",\"terms\":" +
+                   std::to_string(loaded.keyword.vocabulary_size());
+            char avg[32];
+            std::snprintf(avg, sizeof(avg), "%.2f",
+                          loaded.keyword.average_document_length());
+            out += ",\"avg_doc_len\":";
+            out += avg;
+            out += ",\"flagged\":" + std::to_string(flagged);
+            out += ",\"embedding_dim\":" +
+                   std::to_string(loaded.index.embeddings.dimension);
+            out += ",\"topics\":" +
+                   std::to_string(loaded.graph.topic_count());
+            out += ",\"edges\":" + std::to_string(loaded.graph.edge_count());
+            out += ",\"prerequisites\":" +
+                   std::to_string(loaded.graph.prerequisite_count());
+            out += ",\"quizzes\":" + std::to_string(loaded.quizzes.size());
+            out += ",\"from_cache\":";
+            out += loaded.from_cache ? "true" : "false";
+            out += "}";
+            std::cout << out << std::endl;
+            return true;
+        }
+        if (mode == "duplicates") {
+            // A.4c near-duplicate detection: LSH collisions -> exact cosine.
+            Vec<madad::DuplicatePair> pairs = madad::duplicate_pairs(
+                loaded.lsh, loaded.vectors, dup_threshold,
+                static_cast<size_t>(k));
+            std::string out =
+                "{\"ok\":true,\"mode\":\"duplicates\",\"pairs\":[";
+            for (size_t i = 0; i < pairs.size(); ++i) {
+                if (i) out += ",";
+                char s[32];
+                std::snprintf(s, sizeof(s), "%.4f", pairs[i].score);
+                const ChunkRecord& a =
+                    loaded.index.chunks[pairs[i].a];
+                const ChunkRecord& b =
+                    loaded.index.chunks[pairs[i].b];
+                out += "{\"a\":\"" + madad::json_escape(a.chunk_id) + "\"";
+                out += ",\"b\":\"" + madad::json_escape(b.chunk_id) + "\"";
+                out += ",\"course\":\"" + madad::json_escape(a.course_id) + "\"";
+                out += ",\"score\":";
+                out += s;
+                out += "}";
+            }
+            out += "]}";
+            std::cout << out << std::endl;
+            return true;
+        }
+
         if (has_embedding &&
             embedding.size() != loaded.index.embeddings.dimension) {
             char msg[128];
@@ -620,51 +928,231 @@ int run_json_mode(const Options& opt) {
                           static_cast<unsigned long>(embedding.size()),
                           loaded.index.embeddings.dimension);
             emit_json_error("bad_request", msg);
-            return 1;
+            return false;
         }
         if (has_embedding)
             madad::normalize(embedding.begin(), static_cast<uint32_t>(embedding.size()));
 
         QueryTimer timer;
-        // Doc-type filtering post-filters a larger pool so k survivors remain.
-        size_t want = doc_type.empty() ? static_cast<size_t>(k)
-                                       : static_cast<size_t>(k) * 4 + 8;
+        // A.4b refinements run BEFORE the final cut so k counts survivors
+        // only; pools are fetched with headroom to make that possible.
+        const size_t k_want = static_cast<size_t>(k) + static_cast<size_t>(offset);
+        const size_t pool = k_want * 4 + 8;
+        Vec<std::string> qterms;         // positive terms: snippets + explain
         Vec<ScoredDoc> hits;
-        Vec<madad::RerankedDoc> reranked;  // kept for feature lookup on emit
-        if (mode == "keyword") {
-            hits = loaded.keyword.search(query_text, want, include_flagged);
-        } else if (mode == "semantic") {
-            hits = loaded.semantic(embedding.begin(), want,
-                                   ann == "lsh", include_flagged);
-        } else {  // hybrid: both lists with headroom, fused through the top-K heap
-            size_t pool = want * 4 + 8;
-            Vec<ScoredDoc> kw = loaded.keyword.search(query_text, pool, include_flagged);
-            Vec<ScoredDoc> sem = loaded.semantic(embedding.begin(), pool,
-                                                 ann == "lsh", include_flagged);
-            if (use_rerank) {
-                // Feature-based second stage (contract A.4 rerank). Topic
-                // scores are only computed when weakness is opted into.
-                Vec<madad::TopicScore> tscores;
-                if (rerank_weights.weakness != 0.0)
-                    tscores = madad::topic_scores(loaded.index.chunks,
-                                                  loaded.quizzes);
-                reranked = madad::rerank(kw, sem, loaded.index.chunks, tscores,
-                                         query_topics, rerank_weights, want,
-                                         quality_ids, quality_values);
-                for (size_t i = 0; i < reranked.size(); ++i)
-                    hits.push_back(ScoredDoc{reranked[i].chunk_index,
-                                             reranked[i].score});
-            } else {
-                hits = madad::fuse(kw, sem, weights, want,
-                                   static_cast<uint32_t>(loaded.index.chunks.size()));
+        Vec<LoadedCourse*> hit_courses;  // parallel: course backing each hit
+        Vec<Vec<madad::RerankedDoc>> rerank_parts;
+        Vec<LoadedCourse*> rerank_part_course;  // parallel to rerank_parts
+        size_t total_hits = 0;                  // A.4d: post-filter count
+
+        auto min_score_cut = [&](Vec<ScoredDoc>& h) {
+            if (min_score <= 0.0) return;
+            Vec<ScoredDoc> kept;
+            kept.reserve(h.size());
+            for (size_t i = 0; i < h.size(); ++i)
+                if (h[i].score >= min_score) kept.push_back(h[i]);
+            h.swap(kept);
+        };
+
+        // One course's ranked pool with refinements applied. `lc` must
+        // outlive the returned hits (indexes reference its chunk table).
+        auto per_course_hits = [&](LoadedCourse& lc,
+                                   Vec<madad::RerankedDoc>& rr_out) {
+            Vec<ScoredDoc> h;
+            const bool lexical_mode = (mode == "keyword" || mode == "hybrid");
+            std::string search_text = query_text;
+            if (lexical_mode)
+                search_text = lc.vocab.expand_wildcards(parsed_query.text);
+            if (mode == "keyword") {
+                h = lc.keyword.search(search_text, pool * 2, include_flagged);
+                if (!parsed_query.negations.empty())
+                    h = madad::apply_negations(h, lc.keyword,
+                                               parsed_query.negations,
+                                               h.size() + 1);
+            } else if (mode == "semantic") {
+                h = lc.semantic(embedding.begin(), pool, ann == "lsh",
+                                ann == "hnsw", include_flagged, ann_probes,
+                                hnsw_ef);
+            } else {  // hybrid
+                size_t deep_pool = pool * 2 + 8;
+                Vec<ScoredDoc> kw =
+                    lc.keyword.search(search_text, deep_pool, include_flagged);
+                if (!parsed_query.negations.empty())
+                    kw = madad::apply_negations(kw, lc.keyword,
+                                                parsed_query.negations,
+                                                kw.size() + 1);
+                Vec<ScoredDoc> sem =
+                    lc.semantic(embedding.begin(), deep_pool, ann == "lsh",
+                                ann == "hnsw", include_flagged, ann_probes,
+                                hnsw_ef);
+                if (use_rerank) {
+                    Vec<madad::TopicScore> tscores;
+                    if (rerank_weights.weakness != 0.0)
+                        tscores = madad::topic_scores(lc.index.chunks,
+                                                      lc.quizzes);
+                    rr_out = madad::rerank(kw, sem, lc.index.chunks, tscores,
+                                           query_topics, rerank_weights,
+                                           k_want, quality_ids, quality_values);
+                    for (size_t i = 0; i < rr_out.size(); ++i)
+                        h.push_back(ScoredDoc{rr_out[i].chunk_index,
+                                              rr_out[i].score});
+                } else if (weights.method ==
+                           madad::FusionMethod::ReciprocalRank) {
+                    h = madad::fuse_rrf(
+                        kw, sem, weights, k_want,
+                        static_cast<uint32_t>(lc.index.chunks.size()),
+                        &cache.fusion_scratch);
+                } else {
+                    h = madad::fuse(
+                        kw, sem, weights, k_want,
+                        static_cast<uint32_t>(lc.index.chunks.size()),
+                        &cache.fusion_scratch);
+                }
             }
+            // A.4d MMR: diversify the fused/reranked pool before hard
+            // filters so diversity shapes candidates and filters enforce
+            // the caller's constraints on top.
+            if (diversify_lambda > 0.0 && mode != "keyword")
+                h = madad::mmr_diversify(h, lc.vectors, diversify_lambda,
+                                         k_want * 2 + 8);
+            if (!phrases.empty())
+                h = madad::apply_phrases(h, lc.index.chunks, phrases);
+            min_score_cut(h);
+            if (sort_mode == "source") {
+                // Reading order: source file, then natural page order.
+                const Vec<ChunkRecord>& chunks = lc.index.chunks;
+                quick_sort(h.begin(), h.size(),
+                           [&](const ScoredDoc& x, const ScoredDoc& y) {
+                               int c = chunks[x.chunk_index].source_file.compare(
+                                   chunks[y.chunk_index].source_file);
+                               if (c != 0) return c < 0;
+                               return natural_cmp(
+                                          chunks[x.chunk_index].page_or_slide,
+                                          chunks[y.chunk_index].page_or_slide) <
+                                      0;
+                           });
+            }
+            h = lc.filter_doc_type(h, doc_type, h.size());
+            return h;
+        };
+
+        auto page_slice = [&](Vec<ScoredDoc>& h) {
+            Vec<ScoredDoc> page;
+            for (size_t i = static_cast<size_t>(offset);
+                 i < h.size() && page.size() < static_cast<size_t>(k); ++i)
+                page.push_back(h[i]);
+            h.swap(page);
+        };
+
+        if (mode == "more") {
+            int64_t idx = madad::chunk_index_of(loaded.index.chunks,
+                                                target_chunk_id);
+            if (idx < 0) {
+                emit_json_error("bad_request",
+                                "chunk_id '" + target_chunk_id +
+                                    "' not found in course '" + course + "'");
+                return false;
+            }
+            // Seed the vector search with the chunk's OWN embedding.
+            const float* self_row =
+                loaded.vectors.row(static_cast<uint32_t>(idx));
+            Vec<ScoredDoc> raw = loaded.semantic(
+                self_row, k_want + 1, ann == "lsh", ann == "hnsw",
+                include_flagged, ann_probes, hnsw_ef);
+            for (size_t i = 0;
+                 i < raw.size() && hits.size() < k_want; ++i) {
+                if (raw[i].chunk_index == static_cast<uint32_t>(idx))
+                    continue;  // the seed itself never comes back
+                hits.push_back(raw[i]);
+                hit_courses.push_back(&loaded);
+            }
+        } else if (mode == "random") {
+            // Deterministic practice sampler (A.4c): seeded partial
+            // Fisher-Yates over chunks matching the topic/doc-type filters.
+            Vec<uint32_t> candidates;
+            for (size_t i = 0; i < loaded.index.chunks.size(); ++i) {
+                const ChunkRecord& c = loaded.index.chunks[i];
+                if (!doc_type.empty() && c.doc_type != doc_type) continue;
+                if (!random_topic.empty()) {
+                    bool tagged = false;
+                    for (size_t t = 0; t < c.topic_tags.size(); ++t)
+                        if (c.topic_tags[t] == random_topic) {
+                            tagged = true;
+                            break;
+                        }
+                    if (!tagged) continue;
+                }
+                candidates.push_back(static_cast<uint32_t>(i));
+            }
+            Vec<uint32_t> picked =
+                madad::pick_k(candidates, static_cast<size_t>(k), sample_seed);
+            for (size_t i = 0; i < picked.size(); ++i) {
+                hits.push_back(ScoredDoc{picked[i], 1.0});
+                hit_courses.push_back(&loaded);
+            }
+        } else if (course == "*") {
+            // Global scope (A.4b): every registered course, merged by score.
+            Vec<madad::CourseEntry> entries =
+                madad::load_registry(registry_path(opt));
+            struct Part {
+                LoadedCourse* lc;
+                Vec<ScoredDoc> hits;
+            };
+            Vec<Part> parts;
+            for (size_t e = 0; e < entries.size(); ++e) {
+                LoadedCourse& lc = cache.get(entries[e].course_id);
+                if (has_embedding &&
+                    embedding.size() != lc.index.embeddings.dimension) {
+                    // Fail loud: mixing embedding spaces would silently
+                    // corrupt a merged ranking.
+                    throw EngineError(
+                        "global scope: course '" + entries[e].course_id +
+                        "' has embedding dimension " +
+                        std::to_string(lc.index.embeddings.dimension) +
+                        " but the query has " +
+                        std::to_string(embedding.size()));
+                }
+                Vec<madad::RerankedDoc> rr;
+                Vec<ScoredDoc> h = per_course_hits(lc, rr);
+                rerank_parts.push_back(rr);
+                rerank_part_course.push_back(&lc);
+                parts.push_back(Part{&lc, std::move(h)});
+            }
+            struct Merged {
+                double score;
+                uint32_t part;
+                ScoredDoc doc;
+            };
+            Vec<Merged> merged;
+            for (uint32_t p = 0; p < parts.size(); ++p)
+                for (size_t i = 0; i < parts[p].hits.size(); ++i)
+                    merged.push_back(
+                        Merged{parts[p].hits[i].score, p, parts[p].hits[i]});
+            madad::quick_sort(merged.begin(), merged.size(),
+                              [](const Merged& x, const Merged& y) {
+                                  return x.score > y.score;
+                              });
+            for (size_t i = static_cast<size_t>(offset);
+                 i < merged.size() && hits.size() < k_want; ++i) {
+                hits.push_back(merged[i].doc);
+                hit_courses.push_back(parts[merged[i].part].lc);
+            }
+            total_hits = merged.size();
+        } else {
+            Vec<madad::RerankedDoc> rr;
+            hits = per_course_hits(loaded, rr);
+            rerank_parts.push_back(rr);
+            rerank_part_course.push_back(&loaded);
+            total_hits = hits.size();  // A.4d: post-filter candidate count
+            page_slice(hits);
+            for (size_t i = 0; i < hits.size(); ++i)
+                hit_courses.push_back(&loaded);
         }
-        hits = loaded.filter_doc_type(hits, doc_type, static_cast<size_t>(k));
+
         double ms = timer.elapsed_ms();
         log_query(opt, mode, course, ms, hits.size(), query_text);
 
-        Vec<std::string> terms;
-        madad::tokenize(query_text, terms);
+        madad::tokenize(parsed_query.text, qterms);
 
         char latency[32];
         std::snprintf(latency, sizeof(latency), "%.2f", ms);
@@ -674,24 +1162,61 @@ int run_json_mode(const Options& opt) {
         out += ",\"course\":\"" + madad::json_escape(course) + "\"";
         out += ",\"latency_ms\":";
         out += latency;
+        out += ",\"total_hits\":";
+        out += std::to_string(total_hits);
+
+        if (want_counts && (mode == "keyword")) {
+            // A.4b counts: corpus document frequency per positive term.
+            out += ",\"term_counts\":[";
+            for (size_t i = 0; i < qterms.size(); ++i) {
+                if (i) out += ",";
+                out += "{\"term\":\"" + madad::json_escape(qterms[i]) +
+                       "\",\"df\":" +
+                       std::to_string(
+                           loaded.keyword.document_frequency(qterms[i])) +
+                       "}";
+            }
+            out += "]";
+        }
+
         out += ",\"results\":[";
         for (size_t i = 0; i < hits.size(); ++i) {
             if (i) out += ",";
-            const ChunkRecord& chunk = loaded.index.chunks[hits[i].chunk_index];
+            LoadedCourse* src = hit_courses[i];
+            const ChunkRecord& chunk =
+                src->index.chunks[hits[i].chunk_index];
             const madad::RerankFeatures* features = nullptr;
             if (use_rerank && explain_features)
-                // Doc-type filtering may have reordered hits; the reranked
-                // list is small, so a scan beats bookkeeping.
-                for (size_t r = 0; r < reranked.size(); ++r)
-                    if (reranked[r].chunk_index == hits[i].chunk_index) {
-                        features = &reranked[r].features;
-                        break;
-                    }
-            append_result_json(out, chunk, hits[i].score,
-                               madad::make_snippet(chunk.text, terms), features);
+                for (size_t p = 0; p < rerank_parts.size() && !features; ++p) {
+                    if (rerank_part_course[p] != hit_courses[i]) continue;
+                    for (size_t r = 0; r < rerank_parts[p].size(); ++r)
+                        if (rerank_parts[p][r].chunk_index ==
+                            hits[i].chunk_index) {
+                            features = &rerank_parts[p][r].features;
+                            break;
+                        }
+                }
+            Vec<madad::TermContribution> contributions;
+            if (want_explain_terms &&
+                (mode == "keyword" || mode == "hybrid"))
+                contributions = src->keyword.explain_doc(
+                    hits[i].chunk_index, qterms);
+            Vec<madad::NeighborRef> neighbors;
+            if (expand > 0)
+                neighbors = madad::chunk_neighbors(src->index.chunks,
+                                                   hits[i].chunk_index,
+                                                   expand);
+            std::string snippet =
+                want_highlight
+                    ? madad::make_snippet_highlighted(chunk.text, qterms)
+                    : madad::make_snippet(chunk.text, qterms);
+            append_result_json(out, chunk, hits[i].score, snippet, features,
+                               contributions.size() ? &contributions : nullptr,
+                               neighbors.size() ? &neighbors : nullptr);
         }
         out += "]";
-        if (hits.empty() && mode != "semantic") {
+        if (hits.empty() && mode != "semantic" && mode != "random" &&
+            course != "*") {
             // Dead ends still move the user forward (user story 17).
             Vec<madad::Suggestion> sugg = loaded.zero_result_suggestions(query_text);
             out += ",\"suggestions\":[";
@@ -703,11 +1228,68 @@ int run_json_mode(const Options& opt) {
         }
         out += "}";
         std::cout << out << std::endl;
-        return 0;
+        return true;
     } catch (const EngineError& e) {
         emit_json_error("load_failed", e.what());
-        return 1;
+        return false;
     }
+}
+
+// --- JSON mode entry --------------------------------------------------------
+//
+// Two input shapes, fully backward compatible:
+//
+//   1. Single request (the contract's subprocess model): one JSON object on
+//      stdin â€” pretty-printing and embedded newlines are fine. Parsed whole,
+//      answered once, process exits.
+//
+//   2. NDJSON batch (additive, v2): when the FIRST line already parses as a
+//      complete JSON object, every non-empty line is treated as one request
+//      and answered with exactly one response line each. Courses stay cached
+//      across requests, so an N-question evaluation run pays the index load
+//      once instead of N times.
+int run_json_mode(const Options& opt) {
+    std::string all, line;
+    bool batch = false, has_input = false, any_failure = false;
+    CourseCache* cache = nullptr;
+    auto serve = [&](const std::string& request) {
+        if (!batch) return;
+        if (request.find_first_not_of(" \t\r\n") == std::string::npos) return;
+        if (!handle_json_request(request, opt, *cache)) any_failure = true;
+        std::cout.flush();
+    };
+    while (std::getline(std::cin, line)) {
+        has_input = true;
+        if (!batch) {
+            // Probe batch mode: does line 1 already parse as one request?
+            std::string probe_error;
+            JsonValue* probe = madad::json_parse(line, probe_error);
+            if (probe) {
+                delete probe;
+                batch = true;
+                cache = new CourseCache(opt);
+            }
+        }
+        if (batch) serve(line);
+        else {
+            all += line;
+            all += '\n';
+        }
+    }
+    if (!batch && has_input) {  // legacy path: whole stdin is one request
+        std::string error;
+        JsonValue* req = madad::json_parse(all, error);
+        if (!req) {
+            emit_json_error("bad_request",
+                            "request is not valid JSON: " + error);
+            return 1;
+        }
+        delete req;
+        CourseCache legacy_cache(opt);
+        return handle_json_request(all, opt, legacy_cache) ? 0 : 1;
+    }
+    delete cache;
+    return any_failure ? 1 : 0;
 }
 
 // --- Interactive mode -------------------------------------------------------
@@ -743,7 +1325,7 @@ void print_help() {
 
 int run_interactive(const Options& opt) {
     std::cout << "Madad Engine " << kEngineVersion
-              << " — offline semantic study search (interactive; 'help' for commands)\n";
+              << " â€” offline semantic study search (interactive; 'help' for commands)\n";
 
     LoadedCourse loaded;
     std::string course_id;
@@ -771,7 +1353,7 @@ int run_interactive(const Options& opt) {
             try {
                 Vec<CourseEntry> entries = madad::load_registry(registry_path(opt));
                 if (entries.empty())
-                    std::cout << "no courses registered — ingest one with the Brain first\n";
+                    std::cout << "no courses registered â€” ingest one with the Brain first\n";
                 for (size_t i = 0; i < entries.size(); ++i)
                     std::cout << "  " << entries[i].course_id << " (semester "
                               << entries[i].semester << ", " << entries[i].chunk_count
@@ -783,7 +1365,7 @@ int run_interactive(const Options& opt) {
             bool force = line == "reindex";
             std::string course = force ? course_id : line.substr(4);
             if (force && course.empty()) {
-                std::cout << "no course loaded — 'use <course>' first\n";
+                std::cout << "no course loaded â€” 'use <course>' first\n";
                 std::cout << "> " << std::flush;
                 continue;
             }
@@ -800,7 +1382,7 @@ int run_interactive(const Options& opt) {
                           << " (" << static_cast<int>(timer.elapsed_ms()) << " ms)\n";
                 if (!loaded.from_cache)
                     std::cout << "note: " << loaded.cache_note
-                              << " — serialized for next time\n";
+                              << " â€” serialized for next time\n";
                 size_t flagged = 0;
                 for (size_t i = 0; i < loaded.index.chunks.size(); ++i)
                     if (loaded.index.chunks[i].low_confidence) ++flagged;
@@ -824,7 +1406,7 @@ int run_interactive(const Options& opt) {
             else std::cout << "k must be a positive integer\n";
         } else if (line.compare(0, 8, "suggest ") == 0) {
             if (!loaded.ready) {
-                std::cout << "no course loaded — 'use <course>' first\n";
+                std::cout << "no course loaded â€” 'use <course>' first\n";
             } else {
                 std::string prefix = line.substr(8);
                 Vec<madad::Suggestion> sugg = loaded.vocab.autocomplete(prefix, 5);
@@ -837,9 +1419,9 @@ int run_interactive(const Options& opt) {
             }
         } else if (line == "quizzes") {
             if (!loaded.ready) {
-                std::cout << "no course loaded — 'use <course>' first\n";
+                std::cout << "no course loaded â€” 'use <course>' first\n";
             } else if (loaded.quizzes.empty()) {
-                std::cout << "no assessments recorded — add marks with "
+                std::cout << "no assessments recorded â€” add marks with "
                           << "`python -m brain add-quiz`\n";
             } else {
                 for (size_t i = 0; i < loaded.quizzes.size(); ++i) {
@@ -852,12 +1434,12 @@ int run_interactive(const Options& opt) {
             }
         } else if (line == "weakness" || line == "upcoming" || line == "revision") {
             if (!loaded.ready) {
-                std::cout << "no course loaded — 'use <course>' first\n";
+                std::cout << "no course loaded â€” 'use <course>' first\n";
             } else if (line == "weakness") {
                 Vec<madad::TopicScore> scores =
                     madad::topic_scores(loaded.index.chunks, loaded.quizzes);
                 if (scores.empty())
-                    std::cout << "no scored topics yet — record marks with "
+                    std::cout << "no scored topics yet â€” record marks with "
                               << "`python -m brain add-quiz` (questions must be "
                               << "topic-tagged)\n";
                 for (size_t i = 0; i < scores.size(); ++i)
@@ -869,7 +1451,7 @@ int run_interactive(const Options& opt) {
                 Vec<madad::Assessment> next =
                     madad::upcoming_assessments(loaded.quizzes);
                 if (next.empty())
-                    std::cout << "nothing registered — "
+                    std::cout << "nothing registered â€” "
                               << "`python -m brain register-assessment`\n";
                 for (size_t i = 0; i < next.size(); ++i)
                     std::cout << "  " << next[i].date << "  " << next[i].type
@@ -881,7 +1463,7 @@ int run_interactive(const Options& opt) {
                     loaded.index.chunks, loaded.quizzes, loaded.graph,
                     loaded.keyword);
                 if (pack.weak_topics.empty()) {
-                    std::cout << "no weak topics yet — revision packs need "
+                    std::cout << "no weak topics yet â€” revision packs need "
                               << "marked assessments with tagged questions\n";
                 } else {
                     if (!pack.upcoming.empty())
@@ -933,7 +1515,7 @@ int run_interactive(const Options& opt) {
                           << "' (lecture|quiz|notes|past_paper|handout_image|off)\n";
             }
         } else if (line.compare(0, 7, "ingest ") == 0) {
-            // Ingest trigger (R13): the Engine never parses — it shells out to
+            // Ingest trigger (R13): the Engine never parses â€” it shells out to
             // the Brain, the only component allowed to.
             std::string rest = line.substr(7);
             size_t space = rest.rfind(' ');
@@ -949,7 +1531,7 @@ int run_interactive(const Options& opt) {
                 int rc = std::system(cmd.c_str());
                 if (rc != 0) {
                     std::cout << "ingestion failed (exit " << rc
-                              << ") — is the Brain installed? (pip install -r "
+                              << ") â€” is the Brain installed? (pip install -r "
                               << "requirements.txt)\n";
                 } else {
                     try {
@@ -969,15 +1551,15 @@ int run_interactive(const Options& opt) {
                    line.compare(0, 8, "prereqs ") == 0 ||
                    line.compare(0, 10, "neighbors ") == 0) {
             if (!loaded.ready) {
-                std::cout << "no course loaded — 'use <course>' first\n";
+                std::cout << "no course loaded â€” 'use <course>' first\n";
             } else if (loaded.graph.topic_count() == 0) {
-                std::cout << "no topics yet — tags arrive with the Brain's "
+                std::cout << "no topics yet â€” tags arrive with the Brain's "
                           << "classifier, or add concept_graph.json manually\n";
             } else if (line == "order") {
                 // F5 topological study order over the prerequisite DAG.
                 madad::TopoOrder topo = loaded.graph.topological_order();
                 if (loaded.graph.prerequisite_count() == 0) {
-                    std::cout << "no prerequisite edges — add a "
+                    std::cout << "no prerequisite edges â€” add a "
                               << "'prerequisites' array to concept_graph.json\n";
                 } else {
                     std::cout << "study order:";
@@ -1071,7 +1653,7 @@ int run_interactive(const Options& opt) {
                         madad::LearningPath path = loaded.graph.dijkstra(
                             rest.substr(0, space), rest.substr(space + 1));
                         if (path.topics.empty()) {
-                            std::cout << "no path — the topics are not connected\n";
+                            std::cout << "no path â€” the topics are not connected\n";
                         } else {
                             std::cout << "  ";
                             for (size_t i = 0; i < path.topics.size(); ++i)
@@ -1090,11 +1672,11 @@ int run_interactive(const Options& opt) {
                 std::cout << "  " << i++ << ". " << n->value << "\n";
         } else {
             if (!loaded.ready) {
-                std::cout << "no course loaded — 'use <course>' first ('courses' lists them)\n";
+                std::cout << "no course loaded â€” 'use <course>' first ('courses' lists them)\n";
             } else if (mode == "semantic" || mode == "hybrid") {
                 // Hard boundary: the Engine never embeds text.
                 std::cout << "mode '" << mode << "' needs a query embedding, which "
-                          << "only the Brain can produce — use the JSON protocol "
+                          << "only the Brain can produce â€” use the JSON protocol "
                           << "(e.g. `python -m brain query \"...\" --course "
                           << course_id << " --mode " << mode << "`)\n";
             } else if (mode == "graph") {
@@ -1117,7 +1699,7 @@ int run_interactive(const Options& opt) {
                     std::cout << "no results";
                     Vec<madad::Suggestion> sugg = loaded.zero_result_suggestions(line);
                     if (!sugg.empty()) {
-                        std::cout << " — did you mean:";
+                        std::cout << " â€” did you mean:";
                         for (size_t i = 0; i < sugg.size(); ++i)
                             std::cout << (i ? ", " : " ") << sugg[i].term;
                     }

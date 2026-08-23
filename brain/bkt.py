@@ -78,6 +78,46 @@ def apply_learning(p_known_post: float, params: dict) -> float:
     return p_known_post + (1.0 - p_known_post) * params["p_t"]
 
 
+# ---------------------------------------------------------------------------
+# Partial credit (Wang & Heffernan, AIED 2013): continuous quality in [0,1]
+# instead of binary correct/incorrect. Quiz marks carry fraction-correct
+# information that hard binarization throws away; the graded likelihood
+# interpolates between the classic slip/guess extremes.
+# ---------------------------------------------------------------------------
+
+def partial_credit_likelihoods(quality: float, params: dict) -> tuple:
+    """L(q|known), L(q|unknown) for a graded response.
+
+    q = 1 reduces exactly to the binary-correct likelihoods (1-s, g);
+    q = 0 to binary-incorrect (s, 1-g); monotone in between."""
+    q = min(1.0, max(0.0, float(quality)))
+    s, g = params["p_s"], params["p_g"]
+    lik_known = (1.0 - s) * q + s * (1.0 - q)
+    lik_unknown = g * q + (1.0 - g) * (1.0 - q)
+    return lik_known, lik_unknown
+
+
+def posterior_known_partial(p_known: float, quality: float, params: dict) -> float:
+    """Bayes update of P(known) given one GRADED observation in [0, 1]."""
+    lik_known, lik_unknown = partial_credit_likelihoods(quality, params)
+    num = p_known * lik_known
+    den = num + (1.0 - p_known) * lik_unknown
+    return num / den if den > _EPS else p_known
+
+
+def forward_trajectory_partial(qualities: list, params: dict) -> dict:
+    """forward_trajectory over graded observations (each in [0, 1])."""
+    pre, post = [], []
+    p = params["p_l0"]
+    for quality in qualities:
+        pre.append(p)
+        updated = apply_learning(
+            posterior_known_partial(p, quality, params), params)
+        post.append(updated)
+        p = updated
+    return {"pre": pre, "post": post, "p_known": p}
+
+
 def forward_trajectory(observations: list, params: dict) -> dict:
     """Walk the observation sequence. Returns:
       - `pre`:  P(known) *before* each observation (the honest predictor, since
@@ -357,10 +397,18 @@ def fit_course_params(course: str, data_dir: str = "data") -> dict:
     return baum_welch(sequences)
 
 
-def knowledge_state(course: str, data_dir: str = "data") -> dict:
+def knowledge_state(course: str, data_dir: str = "data",
+                    partial_credit: bool = False) -> dict:
     """Per topic: fitted params (own / pooled / default), the P(known)
     trajectory, current knowledge probability, star rating, and the BKT-vs-EWMA
-    next-answer comparison. Only topics with observations appear."""
+    next-answer comparison. Only topics with observations appear.
+
+    `partial_credit=True` keeps quiz quality as graded evidence in [0, 1]
+    (Wang & Heffernan 2013) instead of binarizing at CORRECT_THRESHOLD —
+    a 7/10 and a 10/10 stop counting as identical answers. Parameters are
+    still fit on the binary sequence (EM over soft evidence is future work);
+    only the forward pass consumes the graded values.
+    """
     obs = topic_observations(course, data_dir)
     pooled = fit_course_params(course, data_dir)
     state: dict = {}
@@ -374,7 +422,8 @@ def knowledge_state(course: str, data_dir: str = "data") -> dict:
             params, source = pooled, "pooled"
         else:
             params, source = dict(DEFAULT_PARAMS), "default"
-        traj = forward_trajectory(seq, params)
+        traj = (forward_trajectory_partial([q for _, q in pairs], params)
+                if partial_credit else forward_trajectory(seq, params))
         state[topic] = {
             "params": params,
             "param_source": source,

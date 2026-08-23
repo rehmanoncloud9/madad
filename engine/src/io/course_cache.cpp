@@ -79,12 +79,13 @@ uint32_t source_checksum(const std::string& chunks_path,
 
 void save_course_cache(const std::string& path, const Vec<ChunkRecord>& chunks,
                        const InvertedIndex& keyword, const KdTree& kdtree,
-                       const Lsh& lsh, uint32_t source) {
+                       const Lsh& lsh, const Hnsw& hnsw, uint32_t source) {
     BinWriter payload;
     serialize_chunks(payload, chunks);
     keyword.serialize(payload);
     kdtree.serialize(payload);
     lsh.serialize(payload);
+    hnsw.serialize(payload);
     const std::string& body = payload.buffer();
 
     unsigned char header[kHeaderSize];
@@ -114,7 +115,7 @@ void save_course_cache(const std::string& path, const Vec<ChunkRecord>& chunks,
 bool load_course_cache(const std::string& path, uint32_t expected_source,
                        const NormalizedVectors& vectors, Vec<ChunkRecord>& chunks,
                        InvertedIndex& keyword, KdTree& kdtree, Lsh& lsh,
-                       std::string& why_not) {
+                       Hnsw& hnsw, std::string& why_not) {
     std::string raw;
     try {
         raw = read_file_bytes(path);
@@ -158,6 +159,7 @@ bool load_course_cache(const std::string& path, uint32_t expected_source,
         keyword.deserialize(reader);
         kdtree.deserialize(reader, vectors);
         lsh.deserialize(reader, vectors);
+        hnsw.deserialize(reader, vectors);
         if (!reader.done()) {
             why_not = "serialized index has trailing bytes (corrupt)";
             return false;

@@ -195,6 +195,94 @@ characters); the response's `suggestions` array holds up to `k` vocabulary
 terms. Additive response field (v1): zero-result keyword/hybrid searches may
 include `suggestions` (nearby vocabulary terms for the unmatched query terms).
 
+**Fusion method selection (v2, additive).** The `fusion` object may carry two
+additional optional fields:
+
+| Field | Meaning |
+|---|---|
+| `method` | `"weighted"` (default, min-max normalize + weighted sum — unchanged behavior) or `"rrf"` (Reciprocal Rank Fusion) |
+| `rrf_k` | RRF smoothing constant, positive; default `60` (the value fixed in Cormack, Clarke & Büttcher, SIGIR 2009) |
+
+RRF scores each candidate `Σ weight_r / (rrf_k + rank_r(d))` over the lists
+containing it — rank-based, so it is robust to BM25/cosine scale mismatch and
+to long-tailed score distributions that distort min-max normalization. A
+zero-weighted list contributes no votes. Fused scores are reported as-is
+(they are not cosine/BM25 values).
+
+**LSH multi-probe budget (v2, additive).** An optional numeric field
+`ann_probes` (valid for `ann: "lsh"`, 1–64) sets how many buckets per hash
+table the query probes. The Engine derives a query-directed probing sequence
+by flipping the signature bits whose hyperplane margins are smallest
+(Lv, Josephson, Wang, Charikar & Li, VLDB 2007), recovering recall that
+would otherwise require more hash tables in memory. Omitted or `0` keeps the
+Engine default; `1` reproduces classic single-probe LSH exactly.
+
+**NDJSON batch requests (v2, additive).** If the FIRST line of stdin already
+parses as one complete JSON request object, the Engine treats every
+non-empty stdin line as an independent request and emits exactly one compact
+response line per request (same shapes as above). Courses are loaded once
+per process and reused across same-course requests, so N queries pay the
+index load once. Single-request input — including pretty-printed JSON that
+spans multiple lines — keeps its exact legacy behavior (the first line fails
+to parse alone, so the whole stdin is parsed as one request). Per-request
+errors are reported as normal `ok:false` response lines; the process exit
+code is 0 only if every request succeeded. Batch callers must treat the
+course state as pinned for the process lifetime (batch runs are read-only).
+
+### A.4b Search refinement fields (v2, all additive, optional)
+
+| Field | Applies to | Meaning |
+|---|---|---|
+| `offset` | keyword, semantic, hybrid | Skip the first `offset` results of the final ranked list before the k-cut (pagination: `offset=5, k=5` = page 2). Integer ≥ 0, default 0 |
+| `min_score` | keyword, semantic, hybrid | Drop candidates scoring below this threshold BEFORE the top-k cut, so `k` counts only above-threshold results. Double ≥ 0, default 0 (no cut) |
+| `phrases` | keyword, hybrid | Array of exact phrases; a candidate must contain EVERY phrase (case-insensitive) or it is dropped; survivors get a flat `+1.5 × matched-phrase-count` score bonus applied after BM25/fusion ranking input but before the k-cut |
+| `-term` query syntax | keyword, hybrid | Whitespace tokens beginning with `-` in `query_text` are negations: documents containing that term are excluded from ranking (parsed Engine-side before tokenization; the `-` never reaches the tokenizer) |
+| `counts` | keyword, hybrid | When true, the response carries `"term_counts":[{"term":..., "df":...}]` — corpus document frequency per non-negated query term |
+| `explain_terms` | keyword, hybrid | Each result gains `"bm25_terms":[{"term":...,"score":...}]` — that document's per-term BM25 contribution breakdown (negated terms excluded; zero-contribution terms omitted) |
+| `highlight` | keyword, semantic, hybrid, more | Snippet wraps case-insensitive query-term hits in `<<` `>>` markers for client-side rendering |
+| `expand` | keyword, semantic, hybrid, more | Integer 1–3: each result gains `"neighbors"` — up to `expand` chunks on each side with the SAME `source_file`, as `{chunk_id, page_or_slide}` (context for jump-around reading); bounds- and course-safe |
+| `course: "*"` | keyword, semantic, hybrid | Global scope: search every registered course and merge by score. Results always carry a `"course"` field so clients can attribute hits; latency is the sum of per-course loads (cache amortizes repeats) |
+
+### A.4c Additive modes (v2)
+
+**`mode: "more"` — more-like-this.** Requires `chunk_id`; optional `k`.
+Returns the semantically nearest chunks to that chunk (exact k-NN over the
+course's normalized embeddings), excluding the chunk itself. Uses the same
+result shape as search; scores are cosine similarity.
+
+**`mode: "stats"` — index statistics.** No extra fields. Returns:
+`{"chunks", "terms", "avg_doc_len", "flagged", "embedding_dim",
+"topics", "edges", "prerequisites", "quizzes", "from_cache"}` — corpus size,
+vocabulary size, average token count, flagged-OCR count, embedding
+dimension, graph sizes, quiz count, and whether the serialized cache was
+used at load. Read-only introspection for dashboards and `brain doctor`.
+
+**`mode: "duplicates"` — near-duplicate detection.** Optional `threshold`
+(cosine, default `0.98`) and `k` (max pairs). Candidate pairs come from LSH
+bucket collisions; each pair is exact-scored by cosine and kept when
+`score >= threshold`. Response: `"pairs":[{"a":<chunk_id>,"b":<chunk_id>,
+"score":<cosine>}]"`. Deterministic given the index.
+
+**`mode: "random"` — deterministic study sample.** Optional `topic`,
+`doc_type`, `seed` (uint64, default 42), `k`. Uniformly samples `k` distinct
+chunks matching the filters via a seeded xorshift + Fisher–Yates partial
+shuffle — reproducible across calls with the same seed, useful for practice
+sessions. Response shape = search results.
+
+### A.4d Search refinements v3 (all additive, optional)
+
+| Field | Applies to | Meaning |
+|---|---|---|
+| `ann: "hnsw"` | semantic, hybrid | Third ANN arm: from-scratch Hierarchical Navigable Small World graph (Malkov & Yashunin, TPAMI 2018). Approximate like LSH; the comparison study now covers exact KD-tree vs. graph (HNSW) vs. hash (LSH) |
+| `hnsw_ef` | `ann: "hnsw"` | Beam width for the bottom-layer search (paper's ef). Integer 1–512, default 64; higher = more recall, slower |
+| wildcard terms | keyword, hybrid | A query term ending in `*` expands to up to 8 most-frequent vocabulary completions via the trie (`norm*` → normalization, normal, …); expansions are OR-scored like ordinary terms. Not supported under the global scope |
+| `diversify` | semantic, hybrid | Maximal Marginal Relevance selection over the fused pool (Carbonell & Goldstein, SIGIR 1998): greedily pick argmax λ·relevance − (1−λ)·max-similarity-to-selected. Double in [0,1]; omitted/0 disables |
+| `sort` | keyword, semantic, hybrid, more | `"score"` (default) or `"source"` — reading order: group by source_file then numeric page order, keeping best score within a page as its rank key |
+
+**Response addition:** search-family responses carry `"total_hits"` — the
+candidate count AFTER all filters but BEFORE the offset/k cut, so clients
+can paginate honestly.
+
 Additive modes for weakness tracking (v1, P1): `mode: "weakness"` returns
 per-topic score averages and the weakest topics (`k` limits them);
 `mode: "revision"` returns a revision pack: weakest topics, BFS-related

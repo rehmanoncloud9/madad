@@ -1,7 +1,9 @@
 #include "common.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <string>
 
 namespace madad {
 
@@ -49,6 +51,52 @@ Vec<ScoredDoc> brute_force_knn(const NormalizedVectors& vectors,
         scored.push_back(ScoredDoc{i, cosine_from_squared_l2(d2)});
     }
     return top_k(scored, k);
+}
+
+Vec<ScoredDoc> mmr_diversify(const Vec<ScoredDoc>& ranked,
+                             const NormalizedVectors& vectors,
+                             double lambda, size_t k) {
+    Vec<ScoredDoc> out;
+    if (ranked.empty() || k == 0) return out;
+    if (lambda >= 1.0 || ranked.size() <= 1 || vectors.count == 0) {
+        for (size_t i = 0; i < ranked.size() && out.size() < k; ++i)
+            out.push_back(ranked[i]);
+        return out;
+    }
+
+    const double top = ranked[0].score > 0.0 ? ranked[0].score : 1.0;
+    HashTable<char> selected;
+    Vec<uint32_t> picked;
+    picked.reserve(k);
+
+    while (out.size() < k && picked.size() < ranked.size()) {
+        double best_mmr = -1e300;
+        size_t best_i = ranked.size();
+        Vec<ScoredDoc> candidates;
+        for (size_t i = 0; i < ranked.size(); ++i) {
+            if (selected.find(std::to_string(ranked[i].chunk_index)))
+                continue;
+            double rel = ranked[i].score / top;
+            double max_sim = -1e300;
+            for (size_t p = 0; p < picked.size(); ++p)
+                max_sim = std::max(max_sim,
+                                   dot(vectors.row(picked[p]),
+                                       vectors.row(ranked[i].chunk_index),
+                                       vectors.dimension));
+            double mmr = lambda * rel - (1.0 - lambda) * (max_sim > 0 ? max_sim : 0.0);
+            // Strictly-greater keeps the earliest (highest-scoring) winner
+            // on ties: stable, deterministic ordering.
+            if (mmr > best_mmr + 1e-15) {
+                best_mmr = mmr;
+                best_i = i;
+            }
+        }
+        if (best_i == ranked.size()) break;
+        selected.get_or_insert(std::to_string(ranked[best_i].chunk_index)) = 1;
+        picked.push_back(ranked[best_i].chunk_index);
+        out.push_back(ranked[best_i]);
+    }
+    return out;
 }
 
 }  // namespace madad

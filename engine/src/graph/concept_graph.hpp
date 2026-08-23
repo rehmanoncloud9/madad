@@ -122,6 +122,17 @@ private:
     Vec<Vec<PrereqEdge>> prereq_adjacency_;  // directed, parallel to topics_
     size_t edge_count_ = 0;
     size_t prereq_count_ = 0;
+
+    // Lazy reverse prerequisite index (edges pointing INTO each topic),
+    // rebuilt after any mutation and reused by prerequisites_of. Without it
+    // every query scans all adjacency lists; the scheduler asks once per
+    // topic, which turned O(V+E) into O(V·(V+E)) per plan.
+    mutable Vec<Vec<uint32_t>> prereq_reverse_;
+    mutable bool prereq_reverse_dirty_ = true;
+    void ensure_prereq_reverse() const;
+
+    // PageRank scratch: ping-pong buffer reused across power iterations.
+    mutable Vec<double> pagerank_scratch_;
 };
 
 }  // namespace madad

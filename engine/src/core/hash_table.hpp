@@ -32,7 +32,7 @@ public:
     HashTable& operator=(const HashTable&) = delete;
 
     V* find(const std::string& key) {
-        Entry* e = chain(key).find_if([&](const Entry& x) { return x.key == key; });
+        Entry* e = chain(fnv1a(key)).find_if([&](const Entry& x) { return x.key == key; });
         return e ? &e->value : nullptr;
     }
     const V* find(const std::string& key) const {
@@ -40,10 +40,18 @@ public:
     }
 
     // Existing value, or a default-constructed one inserted for `key`.
+    // One FNV-1a pass per call: the hash computed for the lookup is reused
+    // for insertion (build used to hash every miss twice).
     V& get_or_insert(const std::string& key) {
-        if (V* existing = find(key)) return *existing;
-        if (size_ + 1 > nbuckets_) rehash(nbuckets_ * 2);
-        typename SinglyList<Entry>::Node* n = chain(key).emplace_front();
+        uint64_t h = fnv1a(key);
+        SinglyList<Entry>* bucket = &chain(h);
+        for (typename SinglyList<Entry>::Node* n = bucket->head(); n; n = n->next)
+            if (n->value.key == key) return n->value.value;
+        if (size_ + 1 > nbuckets_) {
+            rehash(nbuckets_ * 2);
+            bucket = &chain(h);  // rehash moved the chains
+        }
+        typename SinglyList<Entry>::Node* n = bucket->emplace_front();
         n->value.key = key;
         ++size_;
         return n->value.value;
@@ -55,7 +63,7 @@ public:
     }
 
     bool erase(const std::string& key) {
-        bool removed = chain(key).remove_first(
+        bool removed = chain(fnv1a(key)).remove_first(
             [&](const Entry& x) { return x.key == key; });
         if (removed) --size_;
         return removed;
@@ -81,8 +89,8 @@ private:
         return h;
     }
 
-    SinglyList<Entry>& chain(const std::string& key) {
-        return buckets_[fnv1a(key) % nbuckets_];
+    SinglyList<Entry>& chain(uint64_t hash) {
+        return buckets_[hash % nbuckets_];
     }
 
     void rehash(size_t new_buckets) {
