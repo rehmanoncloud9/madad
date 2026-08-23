@@ -14,14 +14,70 @@ Embedders are pluggable behind embed(texts) -> float32 (n, d):
 from __future__ import annotations
 
 import hashlib
+import os
 
 import numpy as np
 
 DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+DEFAULT_CACHE_DIR = os.path.join("data", "cache", "embeddings")
+
+
+class _EmbeddingDiskCache:
+    """Content-addressed embedding cache (text+model → vector).
+
+    Embedding the same chunk text twice is pure waste — tagging, ranking,
+    tutoring, and evaluation all re-embed overlapping corpora. Entries are
+    keyed by sha1(model_name + text) so switching models can never collide;
+    vectors are stored one .npy per entry, written atomically. The cache is
+    strictly best-effort: any read/write problem degrades to a miss.
+    """
+
+    def __init__(self, directory: str, model_name: str):
+        self._dir = directory
+        self._model_name = model_name
+        try:
+            os.makedirs(directory, exist_ok=True)
+            self._enabled = True
+        except OSError:
+            self._enabled = False  # unwritable volume: run without cache
+
+    def _path(self, text: str) -> str:
+        digest = hashlib.sha1(
+            f"{self._model_name}\x00{text}".encode("utf-8")).hexdigest()
+        return os.path.join(self._dir, digest + ".npy")
+
+    def get(self, text: str):
+        if not self._enabled:
+            return None
+        path = self._path(text)
+        if not os.path.exists(path):
+            return None
+        try:
+            with open(path, "rb") as f:
+                return np.load(f)
+        except Exception:
+            return None  # corrupt/truncated entry: treat as a miss
+
+    def put(self, text: str, vector: np.ndarray) -> None:
+        if not self._enabled:
+            return
+        path = self._path(text)
+        tmp = path + ".tmp"
+        try:
+            with open(tmp, "wb") as f:
+                np.save(f, vector)
+            os.replace(tmp, path)
+        except OSError:
+            try:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+            except OSError:
+                pass
 
 
 class SentenceTransformerEmbedder:
-    def __init__(self, model_name: str = DEFAULT_MODEL):
+    def __init__(self, model_name: str = DEFAULT_MODEL,
+                 cache_dir: str | None = DEFAULT_CACHE_DIR):
         # Lazy import: keeps `python -m brain --help`, parsing, and tests fast
         # and model-free. Fails loud with the fix if the library is missing.
         try:
@@ -33,15 +89,36 @@ class SentenceTransformerEmbedder:
             ) from e
         self.model_name = model_name
         self._model = SentenceTransformer(model_name)
+        self._cache = (_EmbeddingDiskCache(cache_dir, model_name)
+                       if cache_dir else None)
 
     @property
     def dimension(self) -> int:
         return self._model.get_sentence_embedding_dimension()
 
     def embed(self, texts: list) -> np.ndarray:
-        vecs = self._model.encode(texts, convert_to_numpy=True,
-                                  show_progress_bar=False, batch_size=64)
-        return np.ascontiguousarray(vecs, dtype=np.float32)
+        dim = self.dimension
+        vecs = np.zeros((len(texts), dim), dtype=np.float32)
+        missing = []
+        if self._cache is not None:
+            for i, text in enumerate(texts):
+                hit = self._cache.get(text)
+                if hit is not None and hit.shape == (dim,):
+                    vecs[i] = hit
+                else:
+                    missing.append(i)
+        else:
+            missing = list(range(len(texts)))
+        if missing:
+            fresh = self._model.encode(
+                [texts[i] for i in missing], convert_to_numpy=True,
+                show_progress_bar=False, batch_size=64)
+            fresh = np.ascontiguousarray(fresh, dtype=np.float32)
+            for j, i in enumerate(missing):
+                vecs[i] = fresh[j]
+                if self._cache is not None:
+                    self._cache.put(texts[i], fresh[j])
+        return vecs
 
 
 class HashEmbedder:

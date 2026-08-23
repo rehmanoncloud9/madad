@@ -55,6 +55,9 @@ private:
         }
     };
 
+    // First edge index with byte >= `byte` over the sorted edge list.
+    static size_t edge_lower_bound(const Vec<Edge>& edges, unsigned char byte);
+
     const Node* walk(const std::string& prefix) const;
     void collect(const Node* node, std::string& buffer,
                  Vec<Suggestion>& out) const;

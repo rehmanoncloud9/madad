@@ -33,6 +33,11 @@ public:
     // Terms within edit distance 2 of `term`, nearest-then-most-frequent first.
     Vec<Suggestion> nearby(const std::string& term, size_t max_results = 5) const;
 
+    // A.4d wildcard expansion: whitespace tokens ending '*' become up to 8
+    // most-frequent trie completions (graceful fallback: the base term when
+    // nothing completes); ordinary tokens pass through verbatim.
+    std::string expand_wildcards(const std::string& text) const;
+
     size_t term_count() const { return terms_.size(); }
     const Trie& trie() const { return trie_; }
 

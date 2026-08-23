@@ -48,6 +48,97 @@ def ndcg_at_k(expected_ids: list, retrieved_ids: list, k: int) -> float:
     return dcg / ideal
 
 
+def precision_at_k(expected_ids: list, retrieved_ids: list, k: int) -> float:
+    """Fraction of the top-k retrieved that are relevant."""
+    if not expected_ids:
+        raise ValueError("precision@k needs at least one expected item")
+    if k <= 0:
+        raise ValueError("k must be positive")
+    top = retrieved_ids[:k]
+    hits = sum(1 for r in top if r in set(expected_ids))
+    return hits / len(top)
+
+
+def hit_rate_at_k(expected_ids: list, retrieved_ids: list, k: int) -> float:
+    """1 if ANY expected item appears in the top-k, else 0 — the strictest
+    per-question success signal (a question either got help or didn't)."""
+    top = set(retrieved_ids[:k])
+    return 1.0 if any(e in top for e in expected_ids) else 0.0
+
+
+def average_precision(expected_ids: list, retrieved_ids: list,
+                      k: int | None = None) -> float:
+    """AP: precision averaged over each relevant hit's rank (standard
+    non-interpolated form). AP = (1/R) Σ_{i: rel} P@i. The base of MAP."""
+    expected = set(expected_ids)
+    if not expected:
+        raise ValueError("average precision needs at least one expected item")
+    cutoff = len(retrieved_ids) if k is None else min(k, len(retrieved_ids))
+    seen_relevant = 0
+    score = 0.0
+    for i, r in enumerate(retrieved_ids[:cutoff], start=1):
+        if r in expected:
+            seen_relevant += 1
+            score += seen_relevant / i
+    return score / len(expected)
+
+
+def mean_average_precision(ranked_lists: list, expected_lists: list,
+                           k: int | None = None) -> float:
+    """MAP over query/result pairs."""
+    aps = [average_precision(exp, got, k)
+           for exp, got in zip(expected_lists, ranked_lists)]
+    return mean(aps)
+
+
+def percentile(values: list, p: float) -> float:
+    """Nearest-rank percentile on a sorted copy (latency reporting)."""
+    if not values:
+        raise ValueError("percentile of an empty list")
+    ordered = sorted(values)
+    if p <= 0:
+        return ordered[0]
+    if p >= 100:
+        return ordered[-1]
+    import math as _math
+    rank = _math.ceil(p / 100.0 * len(ordered))
+    return ordered[max(0, rank - 1)]
+
+
+def paired_bootstrap(scores_a: list, scores_b: list, iters: int = 2000,
+                     seed: int = 42) -> dict:
+    """Significance of A-vs-B over per-query metric values.
+
+    Paired bootstrap resampling after Smucker, Allan & Carterette,
+    "A Comparison of Statistical Significance Tests for Information
+    Retrieval Evaluation" (SIGIR 2007): resample the query set with
+    replacement `iters` times; the two-sided p-value is twice the smaller
+    tail fraction of resampled mean deltas. Deterministic via seed.
+    """
+    import random as _random
+
+    if len(scores_a) != len(scores_b) or not scores_a:
+        raise ValueError("paired bootstrap needs equal-length score lists")
+    n = len(scores_a)
+    deltas = [a - b for a, b in zip(scores_a, scores_b)]
+    if not any(d != 0.0 for d in deltas):
+        # Degenerate: identical systems on every query carry no evidence of
+        # difference either way — the honest p-value is 1.
+        return {"p_value": 1.0,
+                "mean_delta": 0.0, "resamples_positive": 0.0, "queries": n}
+    rng = _random.Random(seed)
+    positive = 0
+    for _ in range(iters):
+        sample = (deltas[rng.randrange(n)] for _ in range(n))
+        if sum(sample) > 0:
+            positive += 1
+    frac = positive / iters
+    p_value = 2.0 * min(frac, 1.0 - frac)
+    mean_delta = sum(deltas) / n
+    return {"p_value": p_value, "mean_delta": mean_delta,
+            "resamples_positive": frac, "queries": n}
+
+
 def mean(values: list) -> float:
     return sum(values) / len(values) if values else 0.0
 

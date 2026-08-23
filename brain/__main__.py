@@ -97,13 +97,58 @@ def cmd_query(args) -> int:
             print(f"error: {e}", file=sys.stderr)
             return 1
 
+    fusion = None
+    if args.rrf:
+        if args.mode != "hybrid":
+            print("error: --rrf needs --mode hybrid", file=sys.stderr)
+            return 1
+        # Reciprocal Rank Fusion (Cormack et al., SIGIR 2009): fuse the BM25
+        # and semantic lists on ranks, robust to their score-scale mismatch.
+        fusion = {"method": "rrf"}
+        if args.rrf_k:
+            fusion["rrf_k"] = float(args.rrf_k)
+
     try:
-        response = search(args.text, args.course, mode=args.mode, k=args.k,
-                          embedder=embedder, engine_path=args.engine,
-                          data_dir=args.data_dir, ann=args.ann, rerank=rerank)
+        if getattr(args, "rf", False):
+            # True relevance feedback: expand toward YOUR liked chunks.
+            from .prf import PrfError, search_with_rf
+            try:
+                response = search_with_rf(
+                    args.text, args.course, mode=args.mode, k=args.k,
+                    embedder=embedder, engine_path=args.engine,
+                    data_dir=args.data_dir)
+            except PrfError as e:
+                print(f"error: {e}", file=sys.stderr)
+                return 1
+        elif args.prf:
+            from .prf import PrfError, search_with_prf
+            try:
+                response = search_with_prf(
+                    args.text, args.course, mode=args.mode, k=args.k,
+                    embedder=embedder, engine_path=args.engine,
+                    data_dir=args.data_dir, feedback_docs=3)
+            except PrfError as e:
+                print(f"error: {e}", file=sys.stderr)
+                return 1
+        else:
+            response = search(args.text, args.course, mode=args.mode,
+                              k=args.k, embedder=embedder,
+                              engine_path=args.engine,
+                              data_dir=args.data_dir, ann=args.ann,
+                              fusion=fusion, rerank=rerank,
+                              ann_probes=args.ann_probes)
     except EngineClientError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
+
+    from .util import log_activity
+    log_activity("query", args.data_dir, detail=f"{args.course}: {args.text}")
+
+    if getattr(args, "export", None):
+        from .util import results_to_markdown, save_markdown
+        path = save_markdown(results_to_markdown(args.text, response),
+                             args.export)
+        print(f"saved study notes: {path}")
 
     results = response.get("results", [])
     if not results:
@@ -182,7 +227,9 @@ def cmd_tag(args) -> int:
 
 
 def cmd_evaluate(args) -> int:
-    from .evaluation import EvaluationError, evaluate, format_report
+    from .evaluation import (EvaluationError, check_gate, compare_modes,
+                             evaluate, format_comparison, format_report,
+                             load_baseline, save_baseline)
 
     embedder = None
     if args.dev_hash_embedder:
@@ -198,6 +245,42 @@ def cmd_evaluate(args) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 1
     print(format_report(report))
+
+    if getattr(args, "compare", None) and len(args.compare) == 2:
+        try:
+            comparison = compare_modes(report, args.compare[0],
+                                       args.compare[1],
+                                       metric=getattr(args, "metric",
+                                                      "recall_at_k"))
+            print("\n" + format_comparison(comparison))
+        except EvaluationError as e:
+            print(f"error: {e}", file=sys.stderr)
+
+    if getattr(args, "save_baseline", None):
+        path = save_baseline(report, args.save_baseline)
+        print(f"baseline frozen: {path}")
+
+    if getattr(args, "gate", None):
+        try:
+            baseline = load_baseline(args.gate)
+        except (OSError, ValueError) as e:
+            print(f"error: baseline {args.gate}: {e}", file=sys.stderr)
+            return 1
+        regressions = check_gate(
+            report, baseline,
+            max_regression=float(getattr(args, "max_regression", 0.02)))
+        if regressions:
+            for r in regressions:
+                print(f"GATE FAIL: {r['mode']}/{r['metric']} "
+                      f"{r['baseline']:.3f} → {r['now']:.3f} "
+                      f"(drop {r['drop']:.3f})")
+            print("regression gate: FAILED")
+            return 1
+        print("regression gate: PASS")
+    if getattr(args, "save", None):
+        from .evaluation import save_report
+        path = save_report(report, reports_dir="reports")
+        print(f"report saved: {path}")
     return 0
 
 
@@ -436,11 +519,415 @@ def cmd_stats(args) -> int:
     from .scheduler import SchedulerError
 
     try:
-        state = knowledge_state(args.course, args.data_dir)
+        state = knowledge_state(args.course, args.data_dir,
+                                partial_credit=getattr(args, "partial_credit",
+                                                       False))
     except (BKTError, SchedulerError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     print(format_stats(args.course, state))
+    return 0
+
+
+def cmd_doctor(args) -> int:
+    from .doctor import run_doctor
+
+    report = run_doctor(data_dir=args.data_dir, engine_path=args.engine,
+                        deep=getattr(args, "deep", False))
+    print(report.format())
+    return 0 if report.healthy else 1
+
+
+def cmd_dedupe(args) -> int:
+    from .dedupe import DedupeError, find_duplicates, format_duplicates
+
+    try:
+        report = find_duplicates(args.course, args.data_dir)
+    except DedupeError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(format_duplicates(args.course, report))
+    return 0
+
+
+def cmd_compare(args) -> int:
+    from .compare import CompareError, compare_courses, format_comparison
+
+    if args.course_a == args.course_b:
+        print("error: pick two different courses", file=sys.stderr)
+        return 1
+    try:
+        report = compare_courses(args.course_a, args.course_b,
+                                 data_dir=args.data_dir)
+    except CompareError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(format_comparison(report))
+    return 0
+
+
+def cmd_digest(args) -> int:
+    from .digest import DigestError, format_digest, topic_digest
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    try:
+        report = topic_digest(args.course, args.topic,
+                              sentences=args.sentences,
+                              data_dir=args.data_dir)
+    except DigestError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(format_digest(report))
+    from .util import log_activity
+    log_activity("digest", args.data_dir,
+                 detail=f"{args.course}/{args.topic}")
+    return 0
+
+
+def cmd_practice(args) -> int:
+    from .flashcards import (FlashcardError, card_keys, format_session_result,
+                             generate_cards, run_quiz_session)
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+
+    try:
+        if getattr(args, "papers", False):
+            # Practice on REAL exam questions mined from ingested
+            # quiz/past_paper chunks (F-practice).
+            from .interface_files import read_chunk_file
+            from .quizparse import parse_course_chunks
+            import os as _os
+            path = _os.path.join(args.data_dir, "courses", args.course,
+                                 "chunks.jsonl")
+            cards = parse_course_chunks(read_chunk_file(path))
+        else:
+            cards = generate_cards(args.course, data_dir=args.data_dir,
+                                   max_per_topic=args.max_per_topic,
+                                   mcq=not args.no_mcq, seed=args.seed)
+    except FlashcardError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    except Exception as e:  # noqa: BLE001 - missing course file etc.
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    if not cards:
+        print("no cards to practice — tag the course first "
+              "(or use --papers with ingested quizzes)")
+        return 0
+
+    # F-sched: FSRS due-ness filter — most-overdue first, fresh material
+    # interleaved. Off by default so plain practice stays zero-config.
+    order = None
+    review_hook = None
+    if getattr(args, "fsrs", False):
+        from . import fsrs
+        keys = card_keys(cards)
+        due = fsrs.due_cards(keys, args.course, data_dir=args.data_dir)
+        if not due:
+            print("nothing due right now (predicted recall above target) — "
+                  "use --adaptive for a challenge or drop --fsrs")
+            return 0
+        by_key = dict(zip(keys, keys))
+        order = [k for k in due if k in by_key]
+
+    # F-adapt: Elo targeting ~75% predicted success per answer.
+    if getattr(args, "adaptive", False):
+        from . import elo
+        model = elo.load(args.course, data_dir=args.data_dir)
+        items = list(zip(card_keys(cards), cards))
+        queue = elo.build_adaptive_queue(items, model,
+                                         length=min(len(cards), 20))
+        order = [key for key, _ in queue]
+        elo.save(model, args.course, data_dir=args.data_dir)
+
+        def elo_hook(key, correct):
+            m = elo.load(args.course, data_dir=args.data_dir)
+            elo.record_answer(m, key, correct)
+            elo.save(m, args.course, data_dir=args.data_dir)
+        review_hook = elo_hook
+
+    def fsrs_hook(key, correct):
+        from . import fsrs
+        grade = fsrs.grade_from_outcome(correct)
+        st = fsrs.record_review(args.course, key, grade,
+                                data_dir=args.data_dir)
+        print(f"   next review in {st['interval_days']} day(s)")
+
+    if getattr(args, "fsrs", False) and review_hook is None:
+        review_hook = fsrs_hook
+
+    result = run_quiz_session(cards, seed=args.seed, order=order,
+                              review_hook=review_hook)
+    print(format_session_result(result))
+    # Partial credit for BKT: the session's fraction correct is graded
+    # evidence, not a pass/fail stamp.
+    from .util import log_activity
+    log_activity("practice", args.data_dir,
+                 detail=f"{args.course} {result['correct']}/{result['total']}")
+    return 0
+
+
+# --- v3 study-workflow commands ---------------------------------------------
+
+def cmd_note(args) -> int:
+    from .notes import NoteError, add_note, delete_note, list_notes, search_notes
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    if args.sub == "add":
+        note = add_note(args.text, course=args.course or "",
+                        chunk_id=args.chunk or "", quote=args.quote or "",
+                        tags=args.tags or [], data_dir=args.data_dir)
+        print(f"saved note {note['id']}")
+        return 0
+    if args.sub == "list":
+        notes = list_notes(course=args.course or "", tag=args.tag or "",
+                           data_dir=args.data_dir)
+        for n in notes:
+            tags = f" [{','.join(n['tags'])}]" if n["tags"] else ""
+            print(f"{n['id']} ({n['ts'][:10]}){tags} {n['text']}")
+        if not notes:
+            print("no notes yet")
+        return 0
+    if args.sub == "search":
+        hits = search_notes(args.query, course=args.course or "",
+                            data_dir=args.data_dir)
+        for n in hits:
+            print(f"{n['id']} {n['text']}")
+        if not hits:
+            print("no matches")
+        return 0
+    if args.sub == "del":
+        ok = delete_note(args.id, data_dir=args.data_dir)
+        print(f"{'deleted' if ok else 'not found'}: {args.id}")
+        return 0 if ok else 1
+    raise NoteError(f"unknown subcommand {args.sub}")
+
+
+def cmd_searches(args) -> int:
+    from .searches import (SearchStoreError, delete_search, get_search,
+                           list_searches, save_search)
+
+    if args.sub == "save":
+        request = {"mode": args.mode, "course": args.course, "k": args.k,
+                   "query_text": args.query}
+        entry = save_search(args.name, request, data_dir=args.data_dir)
+        print(f"saved search '{entry['name']}'")
+        return 0
+    if args.sub == "run":
+        entry = get_search(args.name, data_dir=args.data_dir)
+        response = query_engine(entry["request"])
+        results = response.get("results", [])
+        if not results:
+            print("no results")
+        for i, r in enumerate(results, start=1):
+            print(f"{i}. [{r.get('score', 0):.3f}] {r.get('source_file')} "
+                  f"({r.get('page_or_slide')}) {r.get('snippet', '')[:90]}")
+        return 0
+    if args.sub == "list":
+        rows = list_searches(data_dir=args.data_dir)
+        for row in rows:
+            print(f"{row['name']:<20} [{row['mode']}/{row['course']}] "
+                  f"{row['query_text']}")
+        if not rows:
+            print("no saved searches")
+        return 0
+    if args.sub == "delete":
+        ok = delete_search(args.name, data_dir=args.data_dir)
+        print(f"{'deleted' if ok else 'not found'}: {args.name}")
+        return 0 if ok else 1
+    raise SearchStoreError(f"unknown subcommand {args.sub}")
+
+
+def cmd_readlist(args) -> int:
+    from .study import add_to_readlist, list_readlist, pop_readlist
+
+    if args.sub == "add":
+        e = add_to_readlist(args.course, args.chunk, note=args.note or "",
+                            data_dir=args.data_dir)
+        print(f"queued {e['chunk_id']}")
+        return 0
+    if args.sub == "list":
+        rows = list_readlist(course=args.course or "", data_dir=args.data_dir)
+        for i, e in enumerate(rows, start=1):
+            note = f" — {e['note']}" if e.get("note") else ""
+            print(f"{i}. [{e['course']}] {e['chunk_id']}{note}")
+        if not rows:
+            print("reading list empty")
+        return 0
+    if args.sub == "pop":
+        taken = pop_readlist(data_dir=args.data_dir, n=max(1, args.n))
+        for e in taken:
+            print(f"next up: [{e['course']}] {e['chunk_id']}")
+        if not taken:
+            print("nothing queued")
+        return 0
+    return 1
+
+
+def cmd_keywords_cmd(args) -> int:
+    from .keywords import KeywordsError, format_keyphrases, keyphrases
+
+    embedder = None
+    if getattr(args, "dev_hash_embedder", False):
+        from .features import HashEmbedder
+        embedder = HashEmbedder()
+    else:
+        from .features import SentenceTransformerEmbedder
+        embedder = SentenceTransformerEmbedder()
+    texts = []
+    title = args.course
+    try:
+        from .interface_files import read_chunk_file
+        import os as _os
+        path = _os.path.join(args.data_dir, "courses", args.course,
+                             "chunks.jsonl")
+        chunks = read_chunk_file(path)
+        if getattr(args, "topic", ""):
+            chunks = [c for c in chunks
+                      if args.topic in c.topic_tags]
+            title = f"{args.course}/{args.topic}"
+        texts = [c.text for c in chunks]
+    except Exception as e:  # noqa: BLE001 - fail loud below
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    try:
+        phrases = keyphrases(texts, embedder=embedder,
+                             top_n=getattr(args, "n", 10))
+    except KeywordsError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(format_keyphrases(title, phrases))
+    return 0
+
+
+def cmd_glossary(args) -> int:
+    from .study import glossary_markdown
+    md = glossary_markdown(args.course, data_dir=args.data_dir)
+    if getattr(args, "out", None):
+        from .util import save_markdown
+        path = save_markdown(md, args.out)
+        print(f"glossary saved: {path}")
+    else:
+        print(md)
+    return 0
+
+
+def cmd_trends(args) -> int:
+    from .study import StudyError, topic_trends
+
+    try:
+        rows = topic_trends(args.course, data_dir=args.data_dir)
+    except StudyError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    if not rows:
+        print("no learning history yet — record reviews or quizzes first")
+        return 0
+    for r in rows:
+        arrow = "up" if r["delta"] > 0.01 else ("down" if r["delta"] < -0.01 else "flat")
+        print(f"{r['topic']:<24} {r['sparkline']}  P(known)={r['p_known']:.2f} "
+              f"({arrow}, {r['delta']:+.2f})")
+    return 0
+
+
+def cmd_cite(args) -> int:
+    from .interface_files import read_chunk_file
+    from .study import StudyError, format_citation
+    import os as _os
+
+    path = _os.path.join(args.data_dir, "courses", args.course,
+                         "chunks.jsonl")
+    if not _os.path.exists(path):
+        print(f"error: no chunk file for {args.course}", file=sys.stderr)
+        return 1
+    for c in read_chunk_file(path):
+        if c.chunk_id == args.chunk:
+            print(format_citation(c))
+            return 0
+    print(f"error: chunk '{args.chunk}' not found in {args.course}",
+          file=sys.stderr)
+    return 1
+
+
+def cmd_upcoming(args) -> int:
+    from .study import StudyError, upcoming_assessments
+
+    try:
+        rows = upcoming_assessments(args.course, data_dir=args.data_dir,
+                                    within_days=getattr(args, "within", None))
+    except StudyError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    if not rows:
+        print("no upcoming assessments registered "
+              "(register-assessment adds them)")
+        return 0
+    for a in rows:
+        print(f"{a['date']}  in {a['days_left']:>3} day(s)  {a['title']}")
+    return 0
+
+
+def cmd_summary(args) -> int:
+    from .study import StudyError, course_summary_markdown
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    try:
+        md = course_summary_markdown(args.course, data_dir=args.data_dir)
+    except StudyError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    if getattr(args, "out", None):
+        from .util import save_markdown
+        print(f"summary saved: {save_markdown(md, args.out)}")
+    else:
+        print(md)
+    return 0
+
+
+def cmd_report(args) -> int:
+    from .report import weekly_report
+
+    md = weekly_report(course=getattr(args, "course", ""),
+                       data_dir=args.data_dir)
+    if getattr(args, "out", None):
+        from .report import save_report as _save
+        print(f"report saved: {_save(md, args.out)}")
+    else:
+        print(md)
+    return 0
+
+
+def cmd_focus(args) -> int:
+    import json
+    import os
+    import time
+
+    from .util import log_activity
+
+    marker = os.path.join(args.data_dir, "personal", "focus.json")
+    os.makedirs(os.path.dirname(marker), exist_ok=True)
+    if args.sub == "start":
+        with open(marker + ".tmp", "w") as f:
+            json.dump({"started": time.time(), "minutes": args.minutes}, f)
+        os.replace(marker + ".tmp", marker)
+        print(f"focus session started — target {args.minutes} min. "
+              f"Run `brain focus stop` when done.")
+        return 0
+    # stop
+    if not os.path.exists(marker):
+        print("no focus session running (`brain focus start` begins one)")
+        return 1
+    with open(marker, "r", encoding="utf-8") as f:
+        doc = json.load(f)
+    minutes = max(0.0, round((time.time() - float(doc.get(
+        "started", time.time()))) / 60.0, 1))
+    os.remove(marker)
+    log_activity("focus", args.data_dir, detail=f"{minutes} min")
+    print(f"focus session logged: {minutes} minute(s)")
     return 0
 
 
@@ -508,7 +995,8 @@ def cmd_ask(args) -> int:
         embedder = SentenceTransformerEmbedder()
     try:
         result = ask(args.question, args.course, k=args.k, model=args.model,
-                     data_dir=args.data_dir, embedder=embedder)
+                     data_dir=args.data_dir, embedder=embedder,
+                     min_top_score=float(getattr(args, "min_score", 0.0)))
     except AskError as e:
         print(f"Ask Mode: {e}", file=sys.stderr)
         return 1
@@ -632,6 +1120,30 @@ def main(argv=None) -> int:
                          choices=["keyword", "semantic", "hybrid"])
     p_query.add_argument("-k", type=int, default=5)
     p_query.add_argument("--ann", choices=["kdtree", "lsh"], default=None)
+    p_query.add_argument("--ann-probes", type=int, default=None,
+                         help="with --ann lsh: multi-probe buckets per table "
+                              "(Lv et al., VLDB 2007; more probes = more "
+                              "recall without a larger index)")
+    p_query.add_argument("--rrf", action="store_true",
+                         help="with --mode hybrid: fuse with Reciprocal Rank "
+                              "Fusion (rank-based) instead of normalized-"
+                              "score weights")
+    p_query.add_argument("--rrf-k", type=float, default=None,
+                         help="RRF smoothing constant (paper default 60)")
+    p_query.add_argument("--prf", action="store_true",
+                         help="pseudo-relevance feedback: expand the query "
+                              "vector toward the top results' centroid "
+                              "(Rocchio, alpha=1 beta=0.75) and re-search")
+    p_query.add_argument("--rf", action="store_true",
+                         help="true relevance feedback: expand toward your "
+                              "liked (thumbs-up) chunks instead of the top "
+                              "hits — needs prior `feedback --signal up`")
+    p_query.add_argument("--export", default=None, metavar="PATH",
+                         help="also save the results as a markdown study "
+                              "sheet (e.g. notes.md)")
+    p_query.add_argument("--profile", default=None, metavar="NAME",
+                         help="apply a named preset from .madad.json "
+                              "profiles")
     p_query.add_argument("--rerank", action="store_true",
                          help="hybrid only: feature-based re-ranking with the "
                               "fitted weights (fit-ranking) or defaults")
@@ -680,6 +1192,20 @@ def main(argv=None) -> int:
     p_eval.add_argument("-k", type=int, default=5)
     p_eval.add_argument("--dev-hash-embedder", action="store_true",
                         help="TEST ONLY: model-free deterministic embedder")
+    p_eval.add_argument("--compare", nargs=2, metavar=("MODE_A", "MODE_B"),
+                        help="paired-bootstrap significance between two "
+                             "evaluated modes (Smucker et al., SIGIR 2007)")
+    p_eval.add_argument("--metric", default="recall_at_k",
+                        choices=["recall_at_k", "ndcg_at_k", "map", "rr"],
+                        help="metric for --compare")
+    p_eval.add_argument("--save-baseline", default=None, metavar="PATH",
+                        help="freeze headline metrics to a baseline JSON")
+    p_eval.add_argument("--gate", default=None, metavar="PATH",
+                        help="check this run against a baseline and fail "
+                             "(exit 1) on regression — CI drift alarm")
+    p_eval.add_argument("--max-regression", type=float, default=0.02,
+                        help="allowed metric drop before the gate fails "
+                             "(default 0.02)")
     p_eval.set_defaults(func=cmd_evaluate)
 
     p_cards = sub.add_parser("flashcards",
@@ -843,6 +1369,10 @@ def main(argv=None) -> int:
                                   "strengths/weak areas, BKT-vs-EWMA (F14)")
     p_stats.add_argument("--course", required=True)
     p_stats.add_argument("--data-dir", default="data")
+    p_stats.add_argument("--partial-credit", action="store_true",
+                         help="use graded quiz quality in [0,1] as BKT "
+                              "evidence (Wang & Heffernan 2013) instead of "
+                              "binarizing at the pass mark")
     p_stats.set_defaults(func=cmd_stats)
 
     p_fb = sub.add_parser("feedback",
@@ -879,6 +1409,10 @@ def main(argv=None) -> int:
     p_ask.add_argument("--course", required=True)
     p_ask.add_argument("-k", type=int, default=5)
     p_ask.add_argument("--model", default="llama3.2")
+    p_ask.add_argument("--min-score", type=float, default=0.0,
+                       help="answerability gate: refuse before calling the "
+                            "LLM when the top retrieval score is below this "
+                            "(e.g. 0.35)")
     p_ask.add_argument("--data-dir", default="data")
     p_ask.add_argument("--dev-hash-embedder", action="store_true",
                        help="TEST ONLY: model-free deterministic embedder")
@@ -929,7 +1463,179 @@ def main(argv=None) -> int:
     p_courses.add_argument("--data-dir", default="data")
     p_courses.set_defaults(func=cmd_courses)
 
+    # --- v3 study-workflow commands ------------------------------------------
+
+    p_note = sub.add_parser("note", help="personal notes & highlights "
+                             "(add/list/search/del)")
+    p_note.add_argument("sub", choices=["add", "list", "search", "del"])
+    p_note.add_argument("--text")
+    p_note.add_argument("--course", default="")
+    p_note.add_argument("--chunk", default="", help="attach to a chunk_id")
+    p_note.add_argument("--quote", default="", help="the highlighted passage")
+    p_note.add_argument("--tags", nargs="*", default=[])
+    p_note.add_argument("--tag", default="", help="list filter")
+    p_note.add_argument("--query")
+    p_note.add_argument("--id")
+    p_note.add_argument("--data-dir", default="data")
+    p_note.set_defaults(func=cmd_note)
+
+    p_searches = sub.add_parser("searches", help="saved searches "
+                                "(save/run/list/delete)")
+    p_searches.add_argument("sub", choices=["save", "run", "list", "delete"])
+    p_searches.add_argument("name", nargs="?")
+    p_searches.add_argument("--query")
+    p_searches.add_argument("--course", default="")
+    p_searches.add_argument("--mode", default="hybrid")
+    p_searches.add_argument("-k", type=int, default=5)
+    p_searches.add_argument("--data-dir", default="data")
+    p_searches.set_defaults(func=cmd_searches)
+
+    p_readlist = sub.add_parser("readlist", help="reading queue "
+                                "(add/list/pop)")
+    p_readlist.add_argument("sub", choices=["add", "list", "pop"])
+    p_readlist.add_argument("--course", default="")
+    p_readlist.add_argument("--chunk")
+    p_readlist.add_argument("--note", default="")
+    p_readlist.add_argument("-n", type=int, default=1)
+    p_readlist.add_argument("--data-dir", default="data")
+    p_readlist.set_defaults(func=cmd_readlist)
+
+    p_keys = sub.add_parser("keywords",
+                            help="KeyBERT-style diversified keyphrases for "
+                                 "a course or topic (embeddings + MMR)")
+    p_keys.add_argument("--course", required=True)
+    p_keys.add_argument("--topic", default="")
+    p_keys.add_argument("-n", type=int, default=10)
+    p_keys.add_argument("--data-dir", default="data")
+    p_keys.add_argument("--dev-hash-embedder", action="store_true")
+    p_keys.set_defaults(func=cmd_keywords_cmd)
+
+    p_glossary = sub.add_parser("glossary",
+                                help="mine 'X is/are Y' definitions into a "
+                                     "markdown glossary sheet")
+    p_glossary.add_argument("--course", required=True)
+    p_glossary.add_argument("--out", default=None,
+                            help="write markdown here instead of stdout")
+    p_glossary.add_argument("--data-dir", default="data")
+    p_glossary.set_defaults(func=cmd_glossary)
+
+    p_trends = sub.add_parser("trends",
+                              help="ASCII mastery sparklines per topic from "
+                                   "BKT trajectories")
+    p_trends.add_argument("--course", required=True)
+    p_trends.add_argument("--data-dir", default="data")
+    p_trends.set_defaults(func=cmd_trends)
+
+    p_cite = sub.add_parser("cite", help="essay-ready citation line for a "
+                            "chunk")
+    p_cite.add_argument("--course", required=True)
+    p_cite.add_argument("--chunk", required=True)
+    p_cite.add_argument("--data-dir", default="data")
+    p_cite.set_defaults(func=cmd_cite)
+
+    p_upcoming = sub.add_parser("upcoming",
+                                help="registered assessments with countdown")
+    p_upcoming.add_argument("--course", required=True)
+    p_upcoming.add_argument("--within", type=int, default=None,
+                            help="limit to N days ahead")
+    p_upcoming.add_argument("--data-dir", default="data")
+    p_upcoming.set_defaults(func=cmd_upcoming)
+
+    p_summary = sub.add_parser("summary",
+                               help="one-page course dashboard in markdown "
+                                    "(mastery trends, upcoming, streak)")
+    p_summary.add_argument("--course", required=True)
+    p_summary.add_argument("--out", default=None)
+    p_summary.add_argument("--data-dir", default="data")
+    p_summary.set_defaults(func=cmd_summary)
+
+    p_report = sub.add_parser("report",
+                              help="weekly study progress report (markdown): "
+                                   "activity rhythm, streak, mastery deltas")
+    p_report.add_argument("sub", nargs="?", choices=["weekly"], default=None)
+    p_report.add_argument("--course", default="")
+    p_report.add_argument("--out", default=None)
+    p_report.add_argument("--data-dir", default="data")
+    p_report.set_defaults(func=cmd_report)
+
+    p_focus = sub.add_parser("focus", help="study timer: `focus start "
+                             "[--minutes 25]` then `focus stop` logs the "
+                             "session to your activity streak")
+    p_focus.add_argument("sub", choices=["start", "stop"])
+    p_focus.add_argument("--minutes", type=int, default=25)
+    p_focus.add_argument("--data-dir", default="data")
+    p_focus.set_defaults(func=cmd_focus)
+
+    p_doctor = sub.add_parser("doctor",
+                              help="one-command health check: engine binary, "
+                                   "registry, course files, caches, models")
+    p_doctor.add_argument("--data-dir", default="data")
+    p_doctor.add_argument("--engine", default="engine/build/madad_engine.exe")
+    p_doctor.add_argument("--deep", action="store_true",
+                          help="fully import the ML stack (slow — verifies "
+                               "torch/transformers actually load)")
+    p_doctor.set_defaults(func=cmd_doctor)
+
+    p_dedupe = sub.add_parser("dedupe",
+                              help="report exact-duplicate chunks in a "
+                                   "course (study-material hygiene)")
+    p_dedupe.add_argument("--course", required=True)
+    p_dedupe.add_argument("--data-dir", default="data")
+    p_dedupe.set_defaults(func=cmd_dedupe)
+
+    p_compare = sub.add_parser("compare",
+                               help="topic overlap between two courses via "
+                                    "centroid cosine similarity")
+    p_compare.add_argument("course_a")
+    p_compare.add_argument("course_b")
+    p_compare.add_argument("--data-dir", default="data")
+    p_compare.set_defaults(func=cmd_compare)
+
+    p_digest = sub.add_parser("digest",
+                              help="extractive TextRank summary of one "
+                                   "topic's material (no LLM, offline)")
+    p_digest.add_argument("--course", required=True)
+    p_digest.add_argument("--topic", required=True)
+    p_digest.add_argument("--sentences", type=int, default=6)
+    p_digest.add_argument("--data-dir", default="data")
+    p_digest.set_defaults(func=cmd_digest)
+
+    p_practice = sub.add_parser("practice",
+                                help="interactive self-testing session over "
+                                     "generated flashcards/MCQs; logs the "
+                                     "session to your activity streak")
+    p_practice.add_argument("--course", required=True)
+    p_practice.add_argument("--max-per-topic", type=int, default=3)
+    p_practice.add_argument("--no-mcq", action="store_true",
+                            help="cloze/definition cards only (self-graded)")
+    p_practice.add_argument("--seed", type=int, default=0)
+    p_practice.add_argument("--papers", action="store_true",
+                            help="practice on REAL questions mined from "
+                                 "ingested quiz/past_paper chunks instead "
+                                 "of generated cards")
+    p_practice.add_argument("--fsrs", action="store_true",
+                            help="FSRS scheduling: practice what is actually "
+                                 "due (predicted recall below target); logs "
+                                 "per-card reviews for future scheduling")
+    p_practice.add_argument("--adaptive", action="store_true",
+                            help="Elo-adaptive ordering targeting ~75%% "
+                                 "predicted success per answer (Pelánek)")
+    p_practice.add_argument("--data-dir", default="data")
+    p_practice.set_defaults(func=cmd_practice)
+
     args = parser.parse_args(argv)
+
+    # User defaults from .madad.json fill any unset flags (CLI wins).
+    try:
+        from .config import load_config, profile_defaults, apply_config
+        config = load_config()
+        apply_config(args, config)
+        preset = profile_defaults(
+            config, getattr(args, "profile", None))
+        apply_config(args, preset)
+    except Exception:
+        pass  # a broken dotfile must not kill the CLI; doctor reports it
+
     return args.func(args)
 
 

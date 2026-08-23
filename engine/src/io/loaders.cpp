@@ -341,4 +341,47 @@ CourseIndex load_course(const std::string& registry_path, const std::string& cou
     return index;
 }
 
+int64_t chunk_index_of(const Vec<ChunkRecord>& chunks,
+                       const std::string& chunk_id) {
+    for (size_t i = 0; i < chunks.size(); ++i)
+        if (chunks[i].chunk_id == chunk_id)
+            return static_cast<int64_t>(i);
+    return -1;
+}
+
+Vec<NeighborRef> chunk_neighbors(const Vec<ChunkRecord>& chunks, uint32_t idx,
+                                 uint32_t span) {
+    Vec<NeighborRef> out;
+    if (idx >= chunks.size() || span == 0) return out;
+    const std::string& file = chunks[idx].source_file;
+    // Walk outward one hop at a time while the same source file continues.
+    for (uint32_t d = 1; d <= span; ++d) {
+        bool any = false;
+        if (idx >= d) {
+            const ChunkRecord& prev = chunks[idx - d];
+            if (prev.source_file == file) {
+                NeighborRef n;
+                n.position = -static_cast<int32_t>(d);
+                n.chunk_id = prev.chunk_id;
+                n.page_or_slide = prev.page_or_slide;
+                out.push_back(n);
+                any = true;
+            }
+        }
+        if (idx + d < chunks.size()) {
+            const ChunkRecord& next = chunks[idx + d];
+            if (next.source_file == file) {
+                NeighborRef n;
+                n.position = static_cast<int32_t>(d);
+                n.chunk_id = next.chunk_id;
+                n.page_or_slide = next.page_or_slide;
+                out.push_back(n);
+                any = true;
+            }
+        }
+        if (!any && d > 1) break;  // ran off both ends of the file
+    }
+    return out;
+}
+
 }  // namespace madad

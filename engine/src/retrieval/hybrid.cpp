@@ -27,24 +27,81 @@ void add_normalized(const Vec<ScoredDoc>& hits, double weight,
     }
 }
 
+void add_scratch(Vec<double>& acc, Vec<bool>& seen, Vec<uint32_t>& touched,
+                 uint32_t chunk_index, double contribution) {
+    if (!seen[chunk_index]) {
+        seen[chunk_index] = true;
+        touched.push_back(chunk_index);
+    }
+    acc[chunk_index] += contribution;
+}
+
 }  // namespace
+
+void FusionScratch::reset(uint32_t ndocs) {
+    // First call (or a corpus-size change) pays the resize; afterwards the
+    // buffers keep their capacity and only the touched entries are cleared,
+    // so repeated queries cost O(candidates), never O(corpus).
+    if (acc.size() != ndocs) {
+        acc.resize(ndocs);  // zero-fills on growth
+        seen.resize(ndocs);
+        for (size_t i = 0; i < touched.size(); ++i) {
+            acc[touched[i]] = 0.0;
+            seen[touched[i]] = false;
+        }
+        touched.clear();
+        return;
+    }
+    for (size_t i = 0; i < touched.size(); ++i) {
+        acc[touched[i]] = 0.0;
+        seen[touched[i]] = false;
+    }
+    touched.clear();
+}
 
 Vec<ScoredDoc> fuse(const Vec<ScoredDoc>& keyword_hits,
                     const Vec<ScoredDoc>& semantic_hits,
-                    const FusionWeights& weights, size_t k, uint32_t ndocs) {
-    Vec<double> acc;
-    acc.resize(ndocs);
-    Vec<bool> seen;
-    seen.resize(ndocs);
-    Vec<uint32_t> touched;
+                    const FusionWeights& weights, size_t k, uint32_t ndocs,
+                    FusionScratch* scratch) {
+    FusionScratch local;
+    FusionScratch& s = scratch ? *scratch : local;
+    s.reset(ndocs);
 
-    add_normalized(keyword_hits, weights.keyword, acc, seen, touched);
-    add_normalized(semantic_hits, weights.semantic, acc, seen, touched);
+    add_normalized(keyword_hits, weights.keyword, s.acc, s.seen, s.touched);
+    add_normalized(semantic_hits, weights.semantic, s.acc, s.seen, s.touched);
 
     Vec<ScoredDoc> scored;
-    scored.reserve(touched.size());
-    for (size_t i = 0; i < touched.size(); ++i)
-        scored.push_back(ScoredDoc{touched[i], acc[touched[i]]});
+    scored.reserve(s.touched.size());
+    for (size_t i = 0; i < s.touched.size(); ++i)
+        scored.push_back(ScoredDoc{s.touched[i], s.acc[s.touched[i]]});
+    return top_k(scored, k);
+}
+
+Vec<ScoredDoc> fuse_rrf(const Vec<ScoredDoc>& keyword_hits,
+                        const Vec<ScoredDoc>& semantic_hits,
+                        const FusionWeights& weights, size_t k, uint32_t ndocs,
+                        FusionScratch* scratch) {
+    FusionScratch local;
+    FusionScratch& s = scratch ? *scratch : local;
+    s.reset(ndocs);
+
+    const double kk = weights.rrf_k > 0.0 ? weights.rrf_k : 60.0;
+    // RRF (Cormack et al. 2009): score(d) = Σ_r w_r / (k + rank_r(d)).
+    // Ranks are 1-based; a document absent from a list gets no vote from it,
+    // and a zero-weighted list votes for nothing.
+    if (weights.keyword != 0.0)
+        for (size_t i = 0; i < keyword_hits.size(); ++i)
+            add_scratch(s.acc, s.seen, s.touched, keyword_hits[i].chunk_index,
+                        weights.keyword / (kk + static_cast<double>(i) + 1.0));
+    if (weights.semantic != 0.0)
+        for (size_t i = 0; i < semantic_hits.size(); ++i)
+            add_scratch(s.acc, s.seen, s.touched, semantic_hits[i].chunk_index,
+                        weights.semantic / (kk + static_cast<double>(i) + 1.0));
+
+    Vec<ScoredDoc> scored;
+    scored.reserve(s.touched.size());
+    for (size_t i = 0; i < s.touched.size(); ++i)
+        scored.push_back(ScoredDoc{s.touched[i], s.acc[s.touched[i]]});
     return top_k(scored, k);
 }
 
