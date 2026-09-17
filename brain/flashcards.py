@@ -110,8 +110,40 @@ def make_cloze_card(chunk, topic: str, distinctive_terms: list) -> dict | None:
     if not count:
         return None
     return {"type": "cloze", "topic": topic, "answer": keyphrase,
-           "question": question.strip(), "chunk_id": chunk.chunk_id,
-           "source_file": chunk.source_file}
+            "question": question.strip(), "chunk_id": chunk.chunk_id,
+            "source_file": chunk.source_file}
+
+
+def make_multi_blank_card(chunk, topic: str, distinctive_terms: list) -> dict | None:
+    """Two blanks in one line when the material supports it (F-cards-multi):
+    recall both terms or nothing. Falls back to a single-blank card when the
+    line offers only one distinctive term."""
+    base = make_cloze_card(chunk, topic, distinctive_terms)
+    if len(chunk.text) < MIN_CLOZE_CHUNK_CHARS:
+        return base
+    seen = []
+    for term in distinctive_terms:
+        t = (term or "").strip()
+        if t and t.lower() not in [s.lower() for s in seen]:
+            seen.append(t)
+        if len(seen) == 2:
+            break
+    if len(seen) < 2:
+        return base
+
+    for line in _candidate_lines(chunk.text):
+        line_s = line.strip(_BULLET_STRIP)
+        p0 = re.compile(re.escape(seen[0]), re.IGNORECASE)
+        p1 = re.compile(re.escape(seen[1]), re.IGNORECASE)
+        if p0.search(line_s) and p1.search(line_s) and \
+                len(line_s) >= MIN_CLOZE_LINE_CHARS:
+            q = p0.sub("____", line_s, count=1)
+            q = p1.sub("____", q, count=1)
+            return {"type": "cloze_multi", "topic": topic,
+                    "answer": f"{seen[0]} / {seen[1]}",
+                    "question": q.strip(), "chunk_id": chunk.chunk_id,
+                    "source_file": chunk.source_file}
+    return base
 
 
 # ---------------------------------------------------------------------------
@@ -375,4 +407,138 @@ def format_cards(cards: list) -> str:
                 lines.append(f"   {marker} {opt}")
         else:
             lines.append(f"   answer: {c['answer']}")
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Anki export (TSV — Anki's plain-text import format)
+# ---------------------------------------------------------------------------
+
+def export_anki_tsv(cards: list, path: str, deck_name: str = "Madad") -> str:
+    """Write cards as a tab-separated file Anki imports directly:
+    front<TAB>back<TAB>tags. HTML line breaks keep multi-line cloze text
+    intact; tags carry the topic and card type so decks stay filterable."""
+    import os
+
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    rows = []
+    for c in cards:
+        front = (c["question"] or "").replace("\t", " ").replace("\n", "<br>")
+        back = (c.get("answer") or "").replace("\t", " ").replace("\n", "<br>")
+        if "options" in c:
+            options = "; ".join(c["options"])
+            back = f"{back}<br><br>Options: {options}".replace("\t", " ")
+        tags = f"{deck_name} {c.get('topic', 'untagged')} {c.get('type', 'card')}"
+        rows.append(f"{front}\t{back}\t{tags.replace(' ', '_')}\t{tags}\n")
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write("#separator:tab\n")
+        f.write(f"#html:true\n")
+        f.write(f"#tags column:4\n")
+        f.writelines(rows)
+    return path
+
+
+# ---------------------------------------------------------------------------
+# Practice sessions: interactive self-testing over generated cards
+# ---------------------------------------------------------------------------
+
+def run_quiz_session(cards: list, seed: int = 0, order: list | None = None,
+                     review_hook=None,
+                     input_fn=input, print_fn=print) -> dict:
+    """Present MCQ cards one by one, grade typed answers (1-4 or option
+    text), return a per-topic scorecard. Deterministic order via seed, or an
+    explicit `order` list (the Elo adaptive queue). `review_hook(card_key,
+    correct)` fires after every graded answer so callers can drive FSRS/Elo.
+
+    Non-MCQ cards are self-graded: the student types 'y'/'n' after seeing
+    the answer. Nothing here touches personal data unless a hook does."""
+    if not cards:
+        return {"total": 0, "correct": 0, "quality": 0.0,
+                "per_topic": {}, "skipped": 0}
+
+    if order is not None:
+        by_key = {}
+        for c in cards:
+            by_key.setdefault(_card_key(c), c)
+        ordered = [by_key[k] for k in order if k in by_key]
+        # any cards not named in the order list keep their relative tail
+        seen = set(order)
+        ordered += [c for c in cards if _card_key(c) not in seen]
+    else:
+        rng = random.Random(seed)
+        ordered = list(cards)
+        rng.shuffle(ordered)
+
+    total = correct = skipped = 0
+    per_topic: dict[str, list[int]] = {}
+    for i, card in enumerate(ordered, start=1):
+        topic = card.get("topic", "untagged")
+        per_topic.setdefault(topic, [0, 0])
+        print_fn(f"\n[{i}/{len(ordered)}] ({topic}) {card['question']}")
+        if "options" in card and card["options"]:
+            for j, opt in enumerate(card["options"], start=1):
+                print_fn(f"   {j}. {opt}")
+            raw = (input_fn("answer 1-4 (s to skip): ") or "").strip().lower()
+            if raw in ("s", "skip"):
+                skipped += 1
+                continue
+            try:
+                choice = int(raw) - 1
+                got = card["options"][choice] if 0 <= choice < len(card["options"]) else raw
+            except (ValueError, IndexError):
+                got = raw  # allow answering by option text
+            is_right = got == card["options"][card.get("correct_index", -1)]
+        else:
+            input_fn("recall it, then press Enter to reveal... ")
+            print_fn(f"   answer: {card['answer']}")
+            raw = (input_fn("were you right? y/n (s to skip): ")
+                   ).strip().lower()
+            if raw in ("s", "skip"):
+                skipped += 1
+                continue
+            is_right = raw.startswith("y")
+        total += 1
+        per_topic[topic][1] += 1
+        if is_right:
+            correct += 1
+            per_topic[topic][0] += 1
+        # ASCII verdicts only: Windows consoles are often cp1252 and
+        # Unicode ticks crash the session mid-practice.
+        print_fn("   [right]" if is_right else "   [wrong]")
+        if review_hook is not None:
+            try:
+                review_hook(_card_key(card), is_right)
+            except Exception as e:  # noqa: BLE001 - logging must not end a session
+                print_fn(f"   (review log failed: {e})")
+
+    return {"total": total, "correct": correct,
+            "quality": correct / total if total else 0.0,
+            "per_topic": {t: {"correct": c, "asked": n}
+                          for t, (c, n) in per_topic.items()},
+            "skipped": skipped}
+
+
+def _card_key(card: dict) -> str:
+    """Stable practice identity for FSRS/Elo stores: hash of question text."""
+    import hashlib
+
+    return hashlib.sha1(
+        (card.get("question") or "").encode("utf-8")).hexdigest()[:12]
+
+
+def card_keys(cards: list) -> list[str]:
+    return [_card_key(c) for c in cards]
+
+
+def format_session_result(result: dict) -> str:
+    if not result["total"] and not result["skipped"]:
+        return "no cards answered."
+    pct = result["quality"] * 100
+    lines = [f"\nSession: {result['correct']}/{result['total']} correct "
+             f"({pct:.0f}%)" +
+             (f", {result['skipped']} skipped" if result["skipped"] else "")]
+    for topic, s in sorted(result["per_topic"].items()):
+        share = s["correct"] / s["asked"] * 100 if s["asked"] else 0.0
+        lines.append(f"   {topic:<24} {s['correct']}/{s['asked']} ({share:.0f}%)")
     return "\n".join(lines)

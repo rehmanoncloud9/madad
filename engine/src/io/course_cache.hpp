@@ -14,13 +14,16 @@
 #include <string>
 
 #include "../retrieval/keyword.hpp"
+#include "../vector/hnsw.hpp"
 #include "../vector/kdtree.hpp"
 #include "../vector/lsh.hpp"
 #include "loaders.hpp"
 
 namespace madad {
 
-const int kCourseCacheVersion = 1;
+// v2: adds the HNSW graph (ann: "hnsw") to the serialized structures. A v1
+// cache fails the version check and rebuilds transparently on next load.
+const int kCourseCacheVersion = 2;
 
 // CRC32 over both interface files' stored checksums (cheap header peeks).
 uint32_t source_checksum(const std::string& chunks_path,
@@ -28,7 +31,7 @@ uint32_t source_checksum(const std::string& chunks_path,
 
 void save_course_cache(const std::string& path, const Vec<ChunkRecord>& chunks,
                        const InvertedIndex& keyword, const KdTree& kdtree,
-                       const Lsh& lsh, uint32_t source);
+                       const Lsh& lsh, const Hnsw& hnsw, uint32_t source);
 
 // Load the cache into the given structures. Returns false — with the reason
 // in `why_not` — when the file is missing, stale, or corrupt; the caller then
@@ -36,6 +39,6 @@ void save_course_cache(const std::string& path, const Vec<ChunkRecord>& chunks,
 bool load_course_cache(const std::string& path, uint32_t expected_source,
                        const NormalizedVectors& vectors, Vec<ChunkRecord>& chunks,
                        InvertedIndex& keyword, KdTree& kdtree, Lsh& lsh,
-                       std::string& why_not);
+                       Hnsw& hnsw, std::string& why_not);
 
 }  // namespace madad

@@ -1,6 +1,6 @@
-// Madad Engine — index load benchmark (R8, report deliverable).
+﻿// Madad Engine â€” index load benchmark (R8, report deliverable).
 //
-// Budget: a full-semester course (20–50k chunks) must load in <1 s. Compares
+// Budget: a full-semester course (20â€“50k chunks) must load in <1 s. Compares
 // the cold path (parse chunk JSONL + rebuild every structure) against the
 // warm path (deserialize engine_index.bin), both including the embedding
 // load, normalization, and vocabulary rebuild a real `use <course>` performs.
@@ -120,13 +120,15 @@ void run_tier(size_t n, const std::string& dir) {
     tree.build(vectors);
     Lsh lsh;
     lsh.build(vectors);
+    Hnsw hnsw(16, 100);
+    hnsw.build(vectors);
     Vocabulary vocab;
     vocab.build(keyword);
     double cold_ms = now_ms() - t0;
 
     uint32_t source = source_checksum(chunks_path, emb_path);
     t0 = now_ms();
-    save_course_cache(cache_path, chunks, keyword, tree, lsh, source);
+    save_course_cache(cache_path, chunks, keyword, tree, lsh, hnsw, source);
     double save_ms = now_ms() - t0;
 
     // Warm path: everything a later `use <course>` does.
@@ -138,23 +140,24 @@ void run_tier(size_t n, const std::string& dir) {
     Vec<ChunkRecord> chunks2;
     InvertedIndex keyword2;
     KdTree tree2;
+    Hnsw hnsw2;
     Lsh lsh2;
     std::string why;
     bool ok = load_course_cache(cache_path, source2, vectors2, chunks2,
-                                keyword2, tree2, lsh2, why);
+                                keyword2, tree2, lsh2, hnsw2, why);
     Vocabulary vocab2;
     vocab2.build(keyword2);
     double warm_ms = now_ms() - t0;
 
     if (!ok) {
-        std::printf("CACHE REFUSED: %s — benchmark invalid\n", why.c_str());
+        std::printf("CACHE REFUSED: %s â€” benchmark invalid\n", why.c_str());
         std::exit(1);
     }
     // Sanity: warm answers must match cold answers.
     Vec<ScoredDoc> a = keyword.search("btree index optimizer", 5);
     Vec<ScoredDoc> b = keyword2.search("btree index optimizer", 5);
     if (a.size() != b.size() || (a.size() && a[0].chunk_index != b[0].chunk_index)) {
-        std::printf("MISMATCH after cache load — benchmark invalid\n");
+        std::printf("MISMATCH after cache load â€” benchmark invalid\n");
         std::exit(1);
     }
 

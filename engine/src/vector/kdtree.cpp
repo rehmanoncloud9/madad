@@ -61,11 +61,19 @@ int32_t KdTree::build_range(uint32_t lo, uint32_t hi) {
     }
 
     // Max-spread axis over the range: splits where the data actually varies.
+    // Large ranges sample evenly (stride-based, deterministic) — spread
+    // estimation over a bounded sample picks the same axis in practice and
+    // keeps cold builds at 50k chunks × 384 dims from rescanning every
+    // point per dimension per node. Small ranges scan exactly.
+    const uint32_t kSpreadSample = 256;
+    uint32_t stride = 1;
+    if (hi - lo > kSpreadSample)
+        stride = (hi - lo + kSpreadSample - 1) / kSpreadSample;
     uint32_t best_axis = 0;
     double best_spread = -1.0;
     for (uint32_t axis = 0; axis < v.dimension; ++axis) {
         float mn = v.row(order_[lo])[axis], mx = mn;
-        for (uint32_t i = lo + 1; i < hi; ++i) {
+        for (uint32_t i = lo; i < hi; i += stride) {
             float x = v.row(order_[i])[axis];
             if (x < mn) mn = x;
             if (x > mx) mx = x;

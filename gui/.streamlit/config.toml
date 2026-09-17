@@ -1,0 +1,10 @@
+# Madad GUI theme — professional warm-neutral palette.
+# Deep teal primary, warm stone surfaces, amber accent. No blue/purple hues;
+# nothing at pure black or pure white — every token keeps a temperature.
+[theme]
+base = "light"
+primaryColor = "#0E7A65"
+backgroundColor = "#FAF9F6"
+secondaryBackgroundColor = "#F0EDE6"
+textColor = "#2B2724"
+font = "sans serif"

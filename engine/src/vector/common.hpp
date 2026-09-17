@@ -41,4 +41,13 @@ inline double cosine_from_squared_l2(double d2) { return 1.0 - d2 / 2.0; }
 Vec<ScoredDoc> brute_force_knn(const NormalizedVectors& vectors,
                                const float* unit_query, size_t k);
 
+// Maximal Marginal Relevance selection (Carbonell & Goldstein, SIGIR 1998):
+// greedily build a result set trading relevance against redundancy — each
+// pick maximizes λ·rel(d) − (1−λ)·max cosine(d, already-picked). `ranked`
+// must be score-descending; relevance is normalized by the top score so
+// both terms live in [0, 1]. Deterministic.
+Vec<ScoredDoc> mmr_diversify(const Vec<ScoredDoc>& ranked,
+                             const NormalizedVectors& vectors,
+                             double lambda, size_t k);
+
 }  // namespace madad

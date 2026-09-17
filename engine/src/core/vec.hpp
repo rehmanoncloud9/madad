@@ -7,9 +7,30 @@
 #pragma once
 
 #include <cstddef>
+#include <cstring>
+#include <type_traits>
 #include <utility>
 
 namespace madad {
+
+namespace vec_detail {
+
+// Relocation during growth. Trivially-copyable elements (floats, ints,
+// Posting, ScoredDoc, ...) move as a single block copy — this is where
+// Vec<float> embedding-matrix growth and postings deserialization used to
+// pay an element-wise move loop. Non-trivial types keep element moves.
+template <typename T>
+typename std::enable_if<std::is_trivially_copyable<T>::value>::type
+relocate(T* src, T* dst, size_t n) {
+    if (n) std::memcpy(dst, src, n * sizeof(T));
+}
+template <typename T>
+typename std::enable_if<!std::is_trivially_copyable<T>::value>::type
+relocate(T* src, T* dst, size_t n) {
+    for (size_t i = 0; i < n; ++i) dst[i] = std::move(src[i]);
+}
+
+}  // namespace vec_detail
 
 template <typename T>
 class Vec {
@@ -54,6 +75,9 @@ public:
     void reserve(size_t n) { if (n > cap_) grow(n); }
     void clear() { size_ = 0; }
     void remove_last() { if (size_) --size_; }
+    void remove_last_n(size_t n) {
+        size_ = (n >= size_) ? 0 : size_ - n;
+    }
     void resize(size_t n) {
         reserve(n);
         for (size_t i = size_; i < n; ++i) data_[i] = T();
@@ -84,7 +108,7 @@ private:
     }
     void grow(size_t new_cap) {
         T* fresh = new T[new_cap];
-        for (size_t i = 0; i < size_; ++i) fresh[i] = std::move(data_[i]);
+        vec_detail::relocate(data_, fresh, size_);
         delete[] data_;
         data_ = fresh;
         cap_ = new_cap;

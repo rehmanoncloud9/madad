@@ -41,6 +41,19 @@ struct ChunkRecord {
     bool low_confidence = false;   // flagged: excluded from ranking by default
 };
 
+// Index of the chunk with `chunk_id`, or -1 when absent (mode "more").
+int64_t chunk_index_of(const Vec<ChunkRecord>& chunks, const std::string& chunk_id);
+
+// One same-file neighbor of chunk `idx` (contract A.4b expand): reading
+// order ±1..span within the SAME source_file only, bounds- and course-safe.
+struct NeighborRef {
+    int32_t position = 0;        // -1 = previous chunk, +1 = next, ...
+    std::string chunk_id;
+    std::string page_or_slide;
+};
+Vec<NeighborRef> chunk_neighbors(const Vec<ChunkRecord>& chunks, uint32_t idx,
+                                 uint32_t span);
+
 struct EmbeddingMatrix {
     uint32_t count = 0;
     uint32_t dimension = 0;  // data, read from the file header — never assumed
