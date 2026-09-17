@@ -194,8 +194,8 @@ Vec<DuplicatePair> duplicate_pairs(const Lsh& lsh,
         if (x == y) return;
         uint32_t lo = x < y ? x : y;
         uint32_t hi = x < y ? y : x;
-        char key[16];
-        std::snprintf(key, sizeof(key), "%u\x1f%u", lo, hi);
+        uint64_t packed = (static_cast<uint64_t>(lo) << 32) | static_cast<uint64_t>(hi);
+        std::string key(reinterpret_cast<const char*>(&packed), sizeof(packed));
         if (seen.find(key)) return;
         seen.get_or_insert(key) = 1;
 

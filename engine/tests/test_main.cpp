@@ -1,4 +1,4 @@
-﻿// Madad Engine â€” assert-based test runner (no framework dependency).
+// Madad Engine â€” assert-based test runner (no framework dependency).
 // Tests write their own fixture files (valid and deliberately corrupt) into a
 // temp directory, so the suite is self-contained.
 
@@ -1748,6 +1748,137 @@ static void test_best_window_snippet() {
     CHECK(make_snippet(text, none).size() > 0);
 }
 
+static void test_hnsw_hardening_and_edge_cases() {
+    // 1. Empty vector corpus
+    {
+        NormalizedVectors empty_vecs;
+        float dummy[1] = {0.0f};
+        empty_vecs.build(dummy, 0, 0);
+        Hnsw hnsw(16, 200);
+        hnsw.build(empty_vecs);
+        CHECK(hnsw.max_level() == 0);
+        float q[2] = {1.0f, 0.0f};
+        Vec<ScoredDoc> hits = hnsw.search(q, 5);
+        CHECK(hits.empty());
+
+        BinWriter writer;
+        hnsw.serialize(writer);
+        const std::string& raw = writer.buffer();
+        BinReader reader(raw.data(), raw.size(), "empty-hnsw");
+        Hnsw restored;
+        restored.deserialize(reader, empty_vecs);
+        CHECK(restored.search(q, 5).empty());
+    }
+
+    NormalizedVectors vecs;
+    float raw[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+    vecs.build(raw, 2, 2);
+
+    // 2. Invalid entry point (out of bounds)
+    {
+        BinWriter w;
+        w.u32(16);
+        w.u32(200);
+        w.u64(42);
+        w.u64(99);                                // entry_point = 99 (count is 2)
+        w.u32(0);                                 // max_level = 0
+        w.u32(2);                                 // count = 2
+        for (int i = 0; i < 2; ++i) {
+            w.u32(0);                             // level = 0
+            w.u32(1);                             // 1 link
+            w.u32(1 - i);                         // link to other
+        }
+        BinReader r(w.buffer().data(), w.buffer().size(), "test-bad-ep");
+        Hnsw h;
+        bool threw = false;
+        try {
+            h.deserialize(r, vecs);
+        } catch (const EngineError&) {
+            threw = true;
+        }
+        CHECK(threw);
+    }
+
+    // 3. Invalid node level (node level > max_level)
+    {
+        BinWriter w;
+        w.u32(16);
+        w.u32(200);
+        w.u64(42);
+        w.u64(0);                                 // entry_point = 0
+        w.u32(1);                                 // max_level = 1
+        w.u32(2);                                 // count = 2
+        // Node 0 has level 10 (> max_level 1)
+        w.u32(10);
+        for (int l = 0; l <= 10; ++l) {
+            w.u32(1);
+            w.u32(1);
+        }
+        // Node 1 has level 0
+        w.u32(0);
+        w.u32(1);
+        w.u32(0);
+
+        BinReader r(w.buffer().data(), w.buffer().size(), "test-bad-level");
+        Hnsw h;
+        bool threw = false;
+        try {
+            h.deserialize(r, vecs);
+        } catch (const EngineError&) {
+            threw = true;
+        }
+        CHECK(threw);
+    }
+
+    // 4. Truncated cache buffer
+    {
+        Hnsw valid_hnsw(16, 200);
+        valid_hnsw.build(vecs);
+        BinWriter w;
+        valid_hnsw.serialize(w);
+        const std::string& buf = w.buffer();
+        CHECK(buf.size() > 10);
+        BinReader r(buf.data(), buf.size() / 2, "test-truncated");
+        Hnsw h;
+        bool threw = false;
+        try {
+            h.deserialize(r, vecs);
+        } catch (const EngineError&) {
+            threw = true;
+        }
+        CHECK(threw);
+    }
+}
+
+static void test_duplicate_pairs_large_ids() {
+    uint32_t lo1 = 1000000;
+    uint32_t hi1 = 2000000;
+    uint32_t lo2 = 1000000;
+    uint32_t hi2 = 2000001;
+    uint64_t key1 = (static_cast<uint64_t>(lo1) << 32) | static_cast<uint64_t>(hi1);
+    uint64_t key2 = (static_cast<uint64_t>(lo2) << 32) | static_cast<uint64_t>(hi2);
+    CHECK(key1 != key2);
+
+    std::string s1(reinterpret_cast<const char*>(&key1), sizeof(key1));
+    std::string s2(reinterpret_cast<const char*>(&key2), sizeof(key2));
+    CHECK(s1 != s2);
+
+    HashTable<char> seen;
+    seen.get_or_insert(s1) = 1;
+    CHECK(seen.find(s1) != nullptr);
+    CHECK(seen.find(s2) == nullptr);
+
+    NormalizedVectors vectors;
+    float pts[4] = {1.0f, 0.0f, 1.0f, 0.0f};
+    vectors.build(pts, 2, 2);
+    Lsh lsh(4, 8, 42);
+    lsh.build(vectors);
+    Vec<DuplicatePair> pairs = duplicate_pairs(lsh, vectors, 0.99, 10);
+    CHECK(pairs.size() == 1);
+    CHECK(pairs[0].a == 0 && pairs[0].b == 1);
+    CHECK(pairs[0].score >= 0.99);
+}
+
 int main(int argc, char** argv) {
     g_tmp_dir = (argc > 1) ? argv[1] : ".";
     test_vec();
@@ -1786,6 +1917,7 @@ int main(int argc, char** argv) {
     test_revision_pack_composes_existing_pieces();
     test_parse_query_syntax();
     test_hnsw_recall_and_roundtrip();
+    test_hnsw_hardening_and_edge_cases();
     test_mmr_diversify();
     test_wildcard_vocab_expansion();
     test_best_window_snippet();
@@ -1795,6 +1927,7 @@ int main(int argc, char** argv) {
     test_pick_random_sample();
     test_chunk_lookup_and_neighbors();
     test_duplicate_pairs();
+    test_duplicate_pairs_large_ids();
     if (g_failures == 0) {
         std::printf("OK: %d checks passed\n", g_checks);
         return 0;
