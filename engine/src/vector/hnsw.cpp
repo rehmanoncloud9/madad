@@ -299,11 +299,37 @@ void Hnsw::deserialize(BinReader& in, const NormalizedVectors& vectors) {
         static_cast<int64_t>(in.u64()));
     max_level_ = in.u32();
     uint32_t count = in.u32();
+
+    if (count != vectors.count)
+        throw EngineError("HNSW node count " + std::to_string(count) +
+                          " does not match embedding count " +
+                          std::to_string(vectors.count) + " — corrupt");
+
+    if (max_level_ > 64)
+        throw EngineError("HNSW max_level " + std::to_string(max_level_) +
+                          " exceeds maximum allowed (64) — corrupt");
+
+    if (count == 0) {
+        if (entry_point_ != -1 || max_level_ != 0)
+            throw EngineError("HNSW empty corpus has invalid entry_point or max_level — corrupt");
+        nodes_.clear();
+        return;
+    }
+
+    if (entry_point_ < 0 || static_cast<uint32_t>(entry_point_) >= count)
+        throw EngineError("HNSW entry point " + std::to_string(entry_point_) +
+                          " out of bounds for " + std::to_string(count) +
+                          " nodes — corrupt");
+
     nodes_.clear();
     nodes_.reserve(count);
     for (uint32_t i = 0; i < count; ++i) {
         NodeLinks n;
         n.level = in.u32();
+        if (n.level > max_level_)
+            throw EngineError("HNSW node " + std::to_string(i) + " level " +
+                              std::to_string(n.level) + " exceeds max_level " +
+                              std::to_string(max_level_) + " — corrupt");
         n.neighbors.resize(static_cast<size_t>(n.level) + 1);
         for (uint32_t l = 0; l <= n.level; ++l) {
             uint32_t links = in.u32();
@@ -315,10 +341,34 @@ void Hnsw::deserialize(BinReader& in, const NormalizedVectors& vectors) {
                     throw EngineError("HNSW adjacency references node " +
                                       std::to_string(to) + " of " +
                                       std::to_string(count) + " — corrupt");
+                if (to == i)
+                    throw EngineError("HNSW self-loop detected at node " +
+                                      std::to_string(i) + " — corrupt");
                 list.push_back(to);
             }
         }
         nodes_.push_back(std::move(n));
+    }
+
+    if (nodes_[static_cast<uint32_t>(entry_point_)].level < max_level_)
+        throw EngineError("HNSW entry point level " +
+                          std::to_string(nodes_[static_cast<uint32_t>(entry_point_)].level) +
+                          " is less than max_level " + std::to_string(max_level_) +
+                          " — corrupt");
+
+    for (uint32_t i = 0; i < count; ++i) {
+        for (uint32_t l = 0; l <= nodes_[i].level; ++l) {
+            const Vec<uint32_t>& links = nodes_[i].neighbors[l];
+            for (size_t j = 0; j < links.size(); ++j) {
+                uint32_t to = links[j];
+                if (nodes_[to].level < l)
+                    throw EngineError("HNSW node " + std::to_string(i) +
+                                      " references neighbor " + std::to_string(to) +
+                                      " at layer " + std::to_string(l) +
+                                      ", but neighbor only has level " +
+                                      std::to_string(nodes_[to].level) + " — corrupt");
+            }
+        }
     }
 }
 

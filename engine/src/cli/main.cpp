@@ -1,4 +1,4 @@
-﻿// Madad Engine CLI â€” the primary graded interface (CS250).
+// Madad Engine CLI â€” the primary graded interface (CS250).
 //
 // Two modes:
 //   interactive (default): query loop with course/mode switching and history.
@@ -1232,6 +1232,12 @@ bool handle_json_request(const std::string& input, const Options& opt,
     } catch (const EngineError& e) {
         emit_json_error("load_failed", e.what());
         return false;
+    } catch (const std::exception& e) {
+        emit_json_error("internal_error", e.what());
+        return false;
+    } catch (...) {
+        emit_json_error("unknown_error", "unhandled non-standard exception");
+        return false;
     }
 }
 
@@ -1255,7 +1261,18 @@ int run_json_mode(const Options& opt) {
     auto serve = [&](const std::string& request) {
         if (!batch) return;
         if (request.find_first_not_of(" \t\r\n") == std::string::npos) return;
-        if (!handle_json_request(request, opt, *cache)) any_failure = true;
+        try {
+            if (!handle_json_request(request, opt, *cache)) any_failure = true;
+        } catch (const EngineError& e) {
+            emit_json_error("load_failed", e.what());
+            any_failure = true;
+        } catch (const std::exception& e) {
+            emit_json_error("internal_error", e.what());
+            any_failure = true;
+        } catch (...) {
+            emit_json_error("unknown_error", "unhandled non-standard exception");
+            any_failure = true;
+        }
         std::cout.flush();
     };
     while (std::getline(std::cin, line)) {
@@ -1286,7 +1303,18 @@ int run_json_mode(const Options& opt) {
         }
         delete req;
         CourseCache legacy_cache(opt);
-        return handle_json_request(all, opt, legacy_cache) ? 0 : 1;
+        try {
+            return handle_json_request(all, opt, legacy_cache) ? 0 : 1;
+        } catch (const EngineError& e) {
+            emit_json_error("load_failed", e.what());
+            return 1;
+        } catch (const std::exception& e) {
+            emit_json_error("internal_error", e.what());
+            return 1;
+        } catch (...) {
+            emit_json_error("unknown_error", "unhandled non-standard exception");
+            return 1;
+        }
     }
     delete cache;
     return any_failure ? 1 : 0;
