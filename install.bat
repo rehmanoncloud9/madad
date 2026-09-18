@@ -56,13 +56,14 @@ call build.bat
 popd
 if not exist engine\build\madad_engine.exe exit /b 1
 :engine_ok
+echo =========================================================================
+echo Setup complete!
 echo.
-echo Done. Next steps (see INSTALL.md):
-echo   .venv\Scripts\activate
-echo   python -m brain ingest "D:\path\to\course folder" --course MyCourse
-echo   python -m brain query "your first search" --course MyCourse
-echo   streamlit run gui/app.py     (graphical interface)
+echo To start Madad 2.0:
+echo   Double-click "launch.vbs" (or run "run.bat")
 echo.
-echo Optional: install Tesseract OCR to ingest image files
-echo   (https://github.com/UB-Mannheim/tesseract/wiki, ~60 MB).
+echo Inside Madad:
+echo   - Click "Try DEMO Course" to explore immediately
+echo   - Click "Add My Course" to index your slides and notes
+echo =========================================================================
 endlocal
