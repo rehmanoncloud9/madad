@@ -65,6 +65,22 @@ def ollama_generate(prompt: str, model: str, timeout: float = 300.0) -> str:
             f"(--model).") from e
 
 
+def check_ollama_status(timeout: float = 0.25) -> dict:
+    """Fast pre-flight check for FR-009 / S21 (AI Unavailable) graceful degradation."""
+    try:
+        req = urllib.request.Request(f"{OLLAMA_URL}/api/tags")
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            models = [m.get("name", "") for m in data.get("models", [])]
+            return {"available": True, "models": models, "message": "Ollama local model active"}
+    except Exception:
+        return {
+            "available": False,
+            "models": [],
+            "message": "Ask Mode isn't available on this computer yet. Search still works normally.",
+        }
+
+
 _CITATION_RE = None  # compiled lazily to keep import time flat
 
 
