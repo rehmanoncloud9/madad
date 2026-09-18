@@ -13,6 +13,8 @@ venv/
 # C++ build outputs
 engine/build/
 build/
+dist/Madad_v2.0/
+dist/test_verify/
 *.o
 *.obj
 *.exe
