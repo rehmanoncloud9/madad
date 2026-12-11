@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Madad</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8'/%3E%3Cpath d='M16 4l2.6 9.4L28 16l-9.4 2.6L16 28l-2.6-9.4L4 16l9.4-2.6z' fill='%23dfeaff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="room.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body class="closed">
+<div id="sky" aria-hidden="true"></div>
+<div id="veil"></div>
+
+<section id="open">
+  <h1>Your whole degree,<br>in one sky.</h1>
+  <p id="open-sub">Loading your notes</p>
+  <button id="enter" class="solid" disabled>Enter</button>
+</section>
+
+<header>
+  <button id="brand">Madad</button>
+  <div class="row"><button id="job" class="glass" hidden></button><button id="find" class="glass round" aria-label="Search" title="Search"><span>Search</span><kbd>Ctrl K</kbd></button><button id="library" class="glass round" aria-label="My courses" title="My courses"></button><button id="settings" class="glass round" aria-label="Settings" title="Settings"></button></div>
+</header>
+
+<div id="caption" role="status"></div>
+<aside id="panel" aria-live="polite"></aside>
+<div id="time" hidden>
+  <div><strong id="time-when">Today</strong><span id="time-recall"></span></div>
+  <input id="time-range" type="range" min="0" max="60" value="0" aria-label="Days from today">
+</div>
+
+<div id="sems" class="glass" role="group" aria-label="Semester" hidden></div>
+<button id="resume" class="glass" hidden></button>
+<nav id="dock" aria-label="Main">
+  <i class="lens"></i>
+  <button data-go="explore">Sky</button>
+  <button data-go="study">Study</button>
+  <button data-go="ask">Ask</button>
+  <button data-go="quiz">Quiz</button>
+  <button data-go="remember">Remember</button>
+  <button data-go="notebook">Notebook</button>
+</nav>
+<script type="module" src="app.js"></script>
+</body>
+</html>
