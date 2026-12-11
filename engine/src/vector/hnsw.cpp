@@ -71,7 +71,10 @@ uint32_t Hnsw::greedy_descend(const float* q, uint32_t entry,
         const Vec<uint32_t>& links = nodes_[cur].neighbors[layer];
         for (size_t i = 0; i < links.size(); ++i) {
             double d = dist_q(q, links[i]);
-            if (d < cur_d) {
+            // A real decrease, not rounding noise: 32-bit x87 compares an
+            // 80-bit register against a 64-bit stored value, so two identical
+            // vectors could each look "closer" than the other forever.
+            if (d < cur_d - 1e-9) {
                 cur_d = d;
                 cur = links[i];
                 improved = true;
@@ -84,13 +87,15 @@ uint32_t Hnsw::greedy_descend(const float* q, uint32_t entry,
 Vec<uint32_t> Hnsw::search_layer(const float* q, const Vec<uint32_t>& entries,
                                  uint32_t ef, uint32_t layer,
                                  size_t* visited_out) const {
-    HashTable<char> visited;
+    Vec<char> visited;
+    visited.reserve(vectors_->count);
+    for (uint32_t i = 0; i < vectors_->count; ++i) visited.push_back(0);
     BinaryHeap<ScoredDoc, CloserFirst> candidates;   // closest to expand next
     BinaryHeap<ScoredDoc, FartherFirst> results;     // worst-of-W on top
 
     for (size_t i = 0; i < entries.size(); ++i) {
-        if (visited.find(std::to_string(entries[i]))) continue;
-        visited.get_or_insert(std::to_string(entries[i])) = 1;
+        if (visited[entries[i]]) continue;
+        visited[entries[i]] = 1;
         double d = dist_q(q, entries[i]);
         candidates.push(ScoredDoc{entries[i], d});
         results.push(ScoredDoc{entries[i], d});
@@ -103,9 +108,8 @@ Vec<uint32_t> Hnsw::search_layer(const float* q, const Vec<uint32_t>& entries,
         ++last_visited_;
         const Vec<uint32_t>& links = nodes_[c.chunk_index].neighbors[layer];
         for (size_t i = 0; i < links.size(); ++i) {
-            std::string key = std::to_string(links[i]);
-            if (visited.find(key)) continue;
-            visited.get_or_insert(key) = 1;
+            if (visited[links[i]]) continue;
+            visited[links[i]] = 1;
             double d = dist_q(q, links[i]);
             if (results.size() < ef || d < results.top().score) {
                 candidates.push(ScoredDoc{links[i], d});
