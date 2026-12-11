@@ -31,3 +31,7 @@ w64devkit/
 Thumbs.db
 .DS_Store
 
+.newstudent/
+dist/Madad/
+dist/Madad_Setup_v3*
+.codex-build/
