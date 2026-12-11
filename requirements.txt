@@ -13,3 +13,7 @@ sentence-transformers>=3.0
 streamlit>=1.40
 # Report figures only (scripts/make_plots.py)
 matplotlib>=3.9
+
+# Madad Studio (the 3D interface)
+fastapi
+uvicorn
