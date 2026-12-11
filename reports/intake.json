@@ -1,0 +1,923 @@
+{
+ "generated": "2026-12-11 02:34",
+ "thresholds": {
+  "T_ATOM": 0.5,
+  "T_FILE": 0.3,
+  "T_MERGE": 0.7,
+  "T_ASSIGN": 0.45,
+  "T_MARGIN": 0.03,
+  "T_GLOBAL": 0.8,
+  "T_PILE": 0.55,
+  "MIN_CLUSTER": 4,
+  "MIN_ATOM": 3,
+  "NEAR_DUP_JACCARD": 0.85,
+  "SAMPLE_CHUNKS": 8,
+  "PDF_SAMPLE_PAGES": 60,
+  "SCAN_OCR_PAGES": 12
+ },
+ "seen_semesters_1_2": {
+  "natural": {
+   "score": {
+    "ari": 1.0,
+    "purity": 1.0,
+    "files_scored": 434,
+    "unsorted": 0,
+    "courses_found": 10,
+    "courses_true": 10
+   },
+   "seconds": 16.8,
+   "buckets": {
+    "course": 434,
+    "unsorted": 0,
+    "duplicate": 282,
+    "personal": 0,
+    "unsupported": 3193,
+    "failed": 36
+   },
+   "courses": [
+    {
+     "name": "DBS",
+     "files": 102,
+     "truth": {
+      "Semester 2/DBS": 102
+     }
+    },
+    {
+     "name": "DLD",
+     "files": 52,
+     "truth": {
+      "Semester 2/DLD": 52
+     }
+    },
+    {
+     "name": "FoC",
+     "files": 48,
+     "truth": {
+      "Semester 1/FoC": 48
+     }
+    },
+    {
+     "name": "MVC",
+     "files": 46,
+     "truth": {
+      "Semester 2/MVC": 46
+     }
+    },
+    {
+     "name": "Functional English",
+     "files": 40,
+     "truth": {
+      "Semester 1/Functional English": 40
+     }
+    },
+    {
+     "name": "Calculus",
+     "files": 34,
+     "truth": {
+      "Semester 1/Calculus": 34
+     }
+    },
+    {
+     "name": "OOP",
+     "files": 31,
+     "truth": {
+      "Semester 2/OOP": 31
+     }
+    },
+    {
+     "name": "Discrete Mathematics",
+     "files": 28,
+     "truth": {
+      "Semester 1/Discrete Mathematics": 28
+     }
+    },
+    {
+     "name": "ICT",
+     "files": 27,
+     "truth": {
+      "Semester 1/ICT": 27
+     }
+    },
+    {
+     "name": "Linear Algebra",
+     "files": 26,
+     "truth": {
+      "Semester 2/Linear Algebra": 26
+     }
+    }
+   ]
+  },
+  "flat8": {
+   "score": {
+    "ari": 0.4301,
+    "purity": 0.7463,
+    "files_scored": 80,
+    "unsorted": 13,
+    "courses_found": 8,
+    "courses_true": 10
+   },
+   "seconds": 16.6,
+   "buckets": {
+    "course": 67,
+    "unsorted": 13,
+    "duplicate": 0,
+    "personal": 0,
+    "unsupported": 0,
+    "failed": 0
+   },
+   "courses": [
+    {
+     "name": "Program output",
+     "files": 20,
+     "truth": {
+      "Semester 1/Discrete Mathematics": 1,
+      "Semester 1/FoC": 6,
+      "Semester 1/ICT": 2,
+      "Semester 2/DLD": 7,
+      "Semester 2/OOP": 4
+     }
+    },
+    {
+     "name": "Curve surface",
+     "files": 12,
+     "truth": {
+      "Semester 1/Calculus": 3,
+      "Semester 2/Linear Algebra": 1,
+      "Semester 2/MVC": 8
+     }
+    },
+    {
+     "name": "Discrete Mathematics MATH-161",
+     "files": 7,
+     "truth": {
+      "Semester 1/Discrete Mathematics": 7
+     }
+    },
+    {
+     "name": "MATH-222 Linear algebra",
+     "files": 7,
+     "truth": {
+      "Semester 2/Linear Algebra": 7
+     }
+    },
+    {
+     "name": "HU-114 FUNCTIONAL",
+     "files": 6,
+     "truth": {
+      "Semester 1/Functional English": 6
+     }
+    },
+    {
+     "name": "Application of ICT",
+     "files": 5,
+     "truth": {
+      "Semester 1/ICT": 5
+     }
+    },
+    {
+     "name": "SYS-001 Crime tables",
+     "files": 5,
+     "truth": {
+      "Semester 2/DBS": 5
+     }
+    },
+    {
+     "name": "Siddiqui muhammad",
+     "files": 5,
+     "truth": {
+      "Semester 1/Calculus": 5
+     }
+    }
+   ]
+  },
+  "pile": {
+   "score": {
+    "ari": 0.5358,
+    "purity": 0.8158,
+    "files_scored": 434,
+    "unsorted": 16,
+    "courses_found": 15,
+    "courses_true": 10
+   },
+   "seconds": 17.0,
+   "buckets": {
+    "course": 418,
+    "unsorted": 16,
+    "duplicate": 0,
+    "personal": 0,
+    "unsupported": 0,
+    "failed": 0
+   },
+   "courses": [
+    {
+     "name": "CS-110 Class program",
+     "files": 77,
+     "truth": {
+      "Semester 1/Calculus": 1,
+      "Semester 1/Discrete Mathematics": 5,
+      "Semester 1/FoC": 33,
+      "Semester 1/ICT": 4,
+      "Semester 2/DBS": 1,
+      "Semester 2/Linear Algebra": 2,
+      "Semester 2/OOP": 31
+     }
+    },
+    {
+     "name": "Crime system",
+     "files": 58,
+     "truth": {
+      "Semester 2/DBS": 54,
+      "Semester 2/DLD": 4
+     }
+    },
+    {
+     "name": "EE-221 Logic circuit",
+     "files": 51,
+     "truth": {
+      "Semester 1/Discrete Mathematics": 2,
+      "Semester 1/ICT": 4,
+      "Semester 2/DLD": 45
+     }
+    },
+    {
+     "name": "Curve function",
+     "files": 48,
+     "truth": {
+      "Semester 1/Calculus": 4,
+      "Semester 1/Functional English": 2,
+      "Semester 2/DBS": 2,
+      "Semester 2/DLD": 2,
+      "Semester 2/Linear Algebra": 1,
+      "Semester 2/MVC": 37
+     }
+    },
+    {
+     "name": "CS-220 CS220 – DATABASE SYSTEMS",
+     "files": 43,
+     "truth": {
+      "Semester 1/ICT": 2,
+      "Semester 2/DBS": 41
+     }
+    },
+    {
+     "name": "HU-114 FUNCTIONAL",
+     "files": 30,
+     "truth": {
+      "Semester 1/Functional English": 30
+     }
+    },
+    {
+     "name": "Linear matrix",
+     "files": 27,
+     "truth": {
+      "Semester 2/Linear Algebra": 21,
+      "Semester 2/MVC": 6
+     }
+    },
+    {
+     "name": "Discrete Mathematics MATH-161",
+     "files": 21,
+     "truth": {
+      "Semester 1/Discrete Mathematics": 21
+     }
+    },
+    {
+     "name": "Application of ICT",
+     "files": 14,
+     "truth": {
+      "Semester 1/ICT": 14
+     }
+    },
+    {
+     "name": "Siddiqui arshad",
+     "files": 14,
+     "truth": {
+      "Semester 1/Calculus": 14
+     }
+    },
+    {
+     "name": "Task code",
+     "files": 14,
+     "truth": {
+      "Semester 1/FoC": 12,
+      "Semester 1/ICT": 1,
+      "Semester 2/DBS": 1
+     }
+    },
+    {
+     "name": "Functions calculus",
+     "files": 6,
+     "truth": {
+      "Semester 1/Calculus": 4,
+      "Semester 2/MVC": 2
+     }
+    },
+    {
+     "name": "www.Video-Tutor.net",
+     "files": 6,
+     "truth": {
+      "Semester 1/Calculus": 6
+     }
+    },
+    {
+     "name": "Letter Writing",
+     "files": 5,
+     "truth": {
+      "Semester 1/Functional English": 5
+     }
+    },
+    {
+     "name": "Gravity revolution",
+     "files": 4,
+     "truth": {
+      "Semester 1/Calculus": 4
+     }
+    }
+   ]
+  },
+  "renamed8": {
+   "score": {
+    "ari": 0.4513,
+    "purity": 0.7846,
+    "files_scored": 80,
+    "unsorted": 15,
+    "courses_found": 8,
+    "courses_true": 10
+   },
+   "seconds": 17.2,
+   "buckets": {
+    "course": 65,
+    "unsorted": 15,
+    "duplicate": 0,
+    "personal": 0,
+    "unsupported": 0,
+    "failed": 0
+   },
+   "courses": [
+    {
+     "name": "Program output",
+     "files": 19,
+     "truth": {
+      "Semester 1/FoC": 6,
+      "Semester 1/ICT": 2,
+      "Semester 2/DLD": 7,
+      "Semester 2/OOP": 4
+     }
+    },
+    {
+     "name": "Curve surface",
+     "files": 10,
+     "truth": {
+      "Semester 1/Calculus": 2,
+      "Semester 2/MVC": 8
+     }
+    },
+    {
+     "name": "Discrete Mathematics MATH-161",
+     "files": 8,
+     "truth": {
+      "Semester 1/Discrete Mathematics": 8
+     }
+    },
+    {
+     "name": "Linear algebra",
+     "files": 7,
+     "truth": {
+      "Semester 2/Linear Algebra": 7
+     }
+    },
+    {
+     "name": "HU-114 FUNCTIONAL",
+     "files": 6,
+     "truth": {
+      "Semester 1/Functional English": 6
+     }
+    },
+    {
+     "name": "Application of ICT",
+     "files": 5,
+     "truth": {
+      "Semester 1/ICT": 5
+     }
+    },
+    {
+     "name": "SYS-001 Crime tables",
+     "files": 5,
+     "truth": {
+      "Semester 2/DBS": 5
+     }
+    },
+    {
+     "name": "Siddiqui muhammad",
+     "files": 5,
+     "truth": {
+      "Semester 1/Calculus": 5
+     }
+    }
+   ]
+  }
+ },
+ "unseen_semester_3": {
+  "natural": {
+   "score": {
+    "ari": 1.0,
+    "purity": 1.0,
+    "files_scored": 359,
+    "unsorted": 0,
+    "courses_found": 6,
+    "courses_true": 6
+   },
+   "seconds": 72.0,
+   "buckets": {
+    "course": 359,
+    "unsorted": 0,
+    "duplicate": 54,
+    "personal": 0,
+    "unsupported": 628,
+    "failed": 29
+   },
+   "courses": [
+    {
+     "name": "Information Security",
+     "files": 156,
+     "truth": {
+      "Semester 3/Information Security": 156
+     }
+    },
+    {
+     "name": "Data Structures and Algorithms",
+     "files": 76,
+     "truth": {
+      "Semester 3/Data Structures and Algorithms": 76
+     }
+    },
+    {
+     "name": "Artificial Intelligence",
+     "files": 46,
+     "truth": {
+      "Semester 3/Artificial Intelligence": 46
+     }
+    },
+    {
+     "name": "Computer Networks",
+     "files": 44,
+     "truth": {
+      "Semester 3/Computer Networks": 44
+     }
+    },
+    {
+     "name": "Probability and Statistics",
+     "files": 24,
+     "truth": {
+      "Semester 3/Probability and Statistics": 24
+     }
+    },
+    {
+     "name": "Islamic Studies",
+     "files": 13,
+     "truth": {
+      "Semester 3/Islamic Studies": 13
+     }
+    }
+   ]
+  },
+  "flat8": {
+   "score": {
+    "ari": 0.6862,
+    "purity": 0.973,
+    "files_scored": 48,
+    "unsorted": 11,
+    "courses_found": 7,
+    "courses_true": 6
+   },
+   "seconds": 69.5,
+   "buckets": {
+    "course": 37,
+    "unsorted": 11,
+    "duplicate": 0,
+    "personal": 0,
+    "unsupported": 0,
+    "failed": 0
+   },
+   "courses": [
+    {
+     "name": "Allah islamic",
+     "files": 8,
+     "truth": {
+      "Semester 3/Islamic Studies": 8
+     }
+    },
+    {
+     "name": "PROBABILITY AND STATISTICS Dr. Bilal Ahmed",
+     "files": 7,
+     "truth": {
+      "Semester 3/Probability and Statistics": 7
+     }
+    },
+    {
+     "name": "EE-353 Server client",
+     "files": 5,
+     "truth": {
+      "Semester 3/Computer Networks": 5
+     }
+    },
+    {
+     "name": "Node list",
+     "files": 5,
+     "truth": {
+      "Semester 3/Data Structures and Algorithms": 5
+     }
+    },
+    {
+     "name": "EE-353 Department of Computing",
+     "files": 4,
+     "truth": {
+      "Semester 3/Computer Networks": 3,
+      "Semester 3/Data Structures and Algorithms": 1
+     }
+    },
+    {
+     "name": "Information Security",
+     "files": 4,
+     "truth": {
+      "Semester 3/Information Security": 4
+     }
+    },
+    {
+     "name": "Rollno name",
+     "files": 4,
+     "truth": {
+      "Semester 3/Information Security": 4
+     }
+    }
+   ]
+  },
+  "pile": {
+   "score": {
+    "ari": 0.6014,
+    "purity": 0.9148,
+    "files_scored": 359,
+    "unsorted": 7,
+    "courses_found": 9,
+    "courses_true": 6
+   },
+   "seconds": 68.2,
+   "buckets": {
+    "course": 352,
+    "unsorted": 7,
+    "duplicate": 0,
+    "personal": 0,
+    "unsupported": 0,
+    "failed": 0
+   },
+   "courses": [
+    {
+     "name": "Rollno name",
+     "files": 102,
+     "truth": {
+      "Semester 3/Information Security": 102
+     }
+    },
+    {
+     "name": "CS-250 Node array",
+     "files": 58,
+     "truth": {
+      "Semester 3/Data Structures and Algorithms": 58
+     }
+    },
+    {
+     "name": "EE-353 Network server",
+     "files": 39,
+     "truth": {
+      "Semester 3/Computer Networks": 39
+     }
+    },
+    {
+     "name": "CS-353 Security encryption",
+     "files": 38,
+     "truth": {
+      "Semester 3/Information Security": 38
+     }
+    },
+    {
+     "name": "Description submission",
+     "files": 31,
+     "truth": {
+      "Semester 3/Artificial Intelligence": 7,
+      "Semester 3/Data Structures and Algorithms": 16,
+      "Semester 3/Information Security": 8
+     }
+    },
+    {
+     "name": "CS-272 Faculty of Computing",
+     "files": 30,
+     "truth": {
+      "Semester 3/Artificial Intelligence": 28,
+      "Semester 3/Computer Networks": 1,
+      "Semester 3/Probability and Statistics": 1
+     }
+    },
+    {
+     "name": "PROBABILITY AND STATISTICS Dr. Bilal Ahmed",
+     "files": 25,
+     "truth": {
+      "Semester 3/Artificial Intelligence": 3,
+      "Semester 3/Probability and Statistics": 22
+     }
+    },
+    {
+     "name": "Students certificate",
+     "files": 15,
+     "truth": {
+      "Semester 3/Artificial Intelligence": 4,
+      "Semester 3/Computer Networks": 2,
+      "Semester 3/Data Structures and Algorithms": 2,
+      "Semester 3/Information Security": 6,
+      "Semester 3/Probability and Statistics": 1
+     }
+    },
+    {
+     "name": "HU-101Islamic Studies",
+     "files": 14,
+     "truth": {
+      "Semester 3/Information Security": 1,
+      "Semester 3/Islamic Studies": 13
+     }
+    }
+   ]
+  },
+  "renamed8": {
+   "score": {
+    "ari": 0.6641,
+    "purity": 0.8947,
+    "files_scored": 48,
+    "unsorted": 10,
+    "courses_found": 6,
+    "courses_true": 6
+   },
+   "seconds": 69.0,
+   "buckets": {
+    "course": 38,
+    "unsorted": 10,
+    "duplicate": 0,
+    "personal": 0,
+    "unsupported": 0,
+    "failed": 0
+   },
+   "courses": [
+    {
+     "name": "HU-101Islamic Studies",
+     "files": 8,
+     "truth": {
+      "Semester 3/Islamic Studies": 8
+     }
+    },
+    {
+     "name": "Network router",
+     "files": 8,
+     "truth": {
+      "Semester 3/Artificial Intelligence": 1,
+      "Semester 3/Computer Networks": 3,
+      "Semester 3/Data Structures and Algorithms": 4
+     }
+    },
+    {
+     "name": "PROBABILITY AND STATISTICS Dr. Bilal Ahmed",
+     "files": 8,
+     "truth": {
+      "Semester 3/Probability and Statistics": 8
+     }
+    },
+    {
+     "name": "EE-353 National University of Sciences & Technology",
+     "files": 5,
+     "truth": {
+      "Semester 3/Computer Networks": 5
+     }
+    },
+    {
+     "name": "Rollno name",
+     "files": 5,
+     "truth": {
+      "Semester 3/Information Security": 5
+     }
+    },
+    {
+     "name": "Stack comparisons",
+     "files": 4,
+     "truth": {
+      "Semester 3/Data Structures and Algorithms": 4
+     }
+    }
+   ]
+  }
+ },
+ "whole_tree": {
+  "score": {
+   "ari": 1.0,
+   "purity": 1.0,
+   "files_scored": 792,
+   "unsorted": 0,
+   "courses_found": 16,
+   "courses_true": 16
+  },
+  "seconds": 84.9,
+  "buckets": {
+   "course": 792,
+   "unsorted": 0,
+   "duplicate": 337,
+   "personal": 0,
+   "unsupported": 3821,
+   "failed": 65
+  },
+  "courses": [
+   {
+    "name": "Information Security",
+    "files": 156,
+    "truth": {
+     "Semester 3/Information Security": 156
+    }
+   },
+   {
+    "name": "DBS",
+    "files": 102,
+    "truth": {
+     "Semester 2/DBS": 102
+    }
+   },
+   {
+    "name": "Data Structures and Algorithms",
+    "files": 76,
+    "truth": {
+     "Semester 3/Data Structures and Algorithms": 76
+    }
+   },
+   {
+    "name": "DLD",
+    "files": 52,
+    "truth": {
+     "Semester 2/DLD": 52
+    }
+   },
+   {
+    "name": "FoC",
+    "files": 48,
+    "truth": {
+     "Semester 1/FoC": 48
+    }
+   },
+   {
+    "name": "Artificial Intelligence",
+    "files": 46,
+    "truth": {
+     "Semester 3/Artificial Intelligence": 46
+    }
+   },
+   {
+    "name": "MVC",
+    "files": 46,
+    "truth": {
+     "Semester 2/MVC": 46
+    }
+   },
+   {
+    "name": "Computer Networks",
+    "files": 44,
+    "truth": {
+     "Semester 3/Computer Networks": 44
+    }
+   },
+   {
+    "name": "Functional English",
+    "files": 40,
+    "truth": {
+     "Semester 1/Functional English": 40
+    }
+   },
+   {
+    "name": "Calculus",
+    "files": 34,
+    "truth": {
+     "Semester 1/Calculus": 34
+    }
+   },
+   {
+    "name": "OOP",
+    "files": 31,
+    "truth": {
+     "Semester 2/OOP": 31
+    }
+   },
+   {
+    "name": "Discrete Mathematics",
+    "files": 28,
+    "truth": {
+     "Semester 1/Discrete Mathematics": 28
+    }
+   },
+   {
+    "name": "ICT",
+    "files": 27,
+    "truth": {
+     "Semester 1/ICT": 27
+    }
+   },
+   {
+    "name": "Linear Algebra",
+    "files": 25,
+    "truth": {
+     "Semester 2/Linear Algebra": 25
+    }
+   },
+   {
+    "name": "Probability and Statistics",
+    "files": 24,
+    "truth": {
+     "Semester 3/Probability and Statistics": 24
+    }
+   },
+   {
+    "name": "Islamic Studies",
+    "files": 13,
+    "truth": {
+     "Semester 3/Islamic Studies": 13
+    }
+   }
+  ]
+ },
+ "timing": {
+  "cold_scan_semester3_seconds": 291,
+  "cold_scan_semester3_entries": 1070,
+  "cold_scan_semester3_parsed_documents": 442,
+  "cold_docs_per_second": 1.5,
+  "warm_rescan_whole_tree_seconds": 90,
+  "warm_rescan_entries": 5015,
+  "warm_entries_per_second": 56,
+  "build_2_courses_seconds": 358,
+  "build_2_courses_chunks": 5713,
+  "build_unchanged_rerun_seconds": 1.7,
+  "single_course_root_exactly_one_course": "16/16",
+  "note": "cold figures measured while another heavy job shared the CPU"
+ },
+ "failures": {
+  "failed": [
+   [
+    "no extractable text (scanned/empty; OCR found nothing)",
+    38
+   ],
+   [
+    "legacy .ppt file: Save it as .pptx and add it again",
+    22
+   ],
+   [
+    "empty (0-byte) file",
+    3
+   ],
+   [
+    "legacy .doc file: Save it as .docx and add it again",
+    2
+   ]
+  ],
+  "unsupported": [
+   [
+    "no parser for (no extension)",
+    1601
+   ],
+   [
+    "source code / binary",
+    1526
+   ],
+   [
+    "no parser for .fxml",
+    190
+   ],
+   [
+    "no parser for .test",
+    124
+   ],
+   [
+    "no parser for .solution",
+    124
+   ],
+   [
+    "no parser for .lay",
+    74
+   ],
+   [
+    "audio/video file",
+    48
+   ],
+   [
+    "no parser for .css",
+    27
+   ]
+  ],
+  "duplicates": {
+   "exact": 283,
+   "near": 54
+  },
+  "personal": [],
+  "skipped_dirs": 34,
+  "ocr_backend": "tesseract"
+ }
+}
