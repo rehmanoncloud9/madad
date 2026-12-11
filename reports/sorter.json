@@ -1,0 +1,642 @@
+{
+ "trained_at": "2026-12-10T17:52:33Z",
+ "base_model": "sentence-transformers/all-MiniLM-L6-v2",
+ "seed": 17,
+ "courses": [
+  "Calculus",
+  "DBS",
+  "DLD",
+  "DiscreteMath",
+  "FoC",
+  "FunctionalEnglish",
+  "ICT",
+  "LinearAlgebra",
+  "MVC",
+  "OOP",
+  "PS"
+ ],
+ "headline": {
+  "runtime_model": "TF-IDF + LogReg with MiniLM second opinion + out-of-course guard",
+  "files_tested": 54,
+  "accuracy": "96.3%",
+  "accuracy_when_answering": "97.9%",
+  "best_baseline_accuracy": "83.3% (centroid detection)",
+  "ms_per_file": 5.8,
+  "training_passages": 5039,
+  "non_course_rejected": "9 of 15"
+ },
+ "leak_free_test": {
+  "n": 54,
+  "methods": {
+   "shipped": {
+    "n": 54,
+    "accuracy": 0.9629629629629629,
+    "accuracy_ci95": [
+     0.8746459065659669,
+     0.9897838464145869
+    ],
+    "macro_f1": 0.9346628679962014,
+    "coverage": 0.8888888888888888,
+    "n_answered": 48,
+    "accuracy_answered": 0.9791666666666666,
+    "accuracy_answered_ci95": [
+     0.8910053086246883,
+     0.9963129840206002
+    ],
+    "wrong_filed": 1
+   },
+   "tfidf": {
+    "n": 54,
+    "accuracy": 0.9629629629629629,
+    "accuracy_ci95": [
+     0.8746459065659669,
+     0.9897838464145869
+    ],
+    "macro_f1": 0.9346628679962014,
+    "coverage": 0.9814814814814815,
+    "n_answered": 53,
+    "accuracy_answered": 0.9811320754716981,
+    "accuracy_answered_ci95": [
+     0.9005685649885059,
+     0.9966616326132506
+    ],
+    "wrong_filed": 1
+   },
+   "finetuned": {
+    "n": 54,
+    "accuracy": 0.9629629629629629,
+    "accuracy_ci95": [
+     0.8746459065659669,
+     0.9897838464145869
+    ],
+    "macro_f1": 0.9346628679962014,
+    "coverage": 0.9814814814814815,
+    "n_answered": 53,
+    "accuracy_answered": 0.9811320754716981,
+    "accuracy_answered_ci95": [
+     0.9005685649885059,
+     0.9966616326132506
+    ],
+    "wrong_filed": 1
+   },
+   "second_opinion": {
+    "n": 54,
+    "accuracy": 0.9629629629629629,
+    "accuracy_ci95": [
+     0.8746459065659669,
+     0.9897838464145869
+    ],
+    "macro_f1": 0.9346628679962014,
+    "coverage": 0.9814814814814815,
+    "n_answered": 53,
+    "accuracy_answered": 0.9811320754716981,
+    "accuracy_answered_ci95": [
+     0.9005685649885059,
+     0.9966616326132506
+    ],
+    "wrong_filed": 1
+   },
+   "tfidf_content": {
+    "n": 54,
+    "accuracy": 0.9629629629629629,
+    "accuracy_ci95": [
+     0.8746459065659669,
+     0.9897838464145869
+    ],
+    "macro_f1": 0.9346628679962014,
+    "coverage": 0.9629629629629629,
+    "n_answered": 52,
+    "accuracy_answered": 0.9807692307692307,
+    "accuracy_answered_ci95": [
+     0.8987925373197556,
+     0.9965972795909344
+    ],
+    "wrong_filed": 1
+   },
+   "finetuned_content": {
+    "n": 54,
+    "accuracy": 0.9629629629629629,
+    "accuracy_ci95": [
+     0.8746459065659669,
+     0.9897838464145869
+    ],
+    "macro_f1": 0.9346628679962014,
+    "coverage": 1.0,
+    "n_answered": 54,
+    "accuracy_answered": 0.9629629629629629,
+    "accuracy_answered_ci95": [
+     0.8746459065659669,
+     0.9897838464145869
+    ],
+    "wrong_filed": 2
+   },
+   "centroid_detection": {
+    "n": 54,
+    "accuracy": 0.8333333333333334,
+    "accuracy_ci95": [
+     0.7126323220121027,
+     0.9097571001338962
+    ],
+    "macro_f1": 0.7072631072631073,
+    "coverage": 0.5925925925925926,
+    "n_answered": 32,
+    "accuracy_answered": 0.90625,
+    "accuracy_answered_ci95": [
+     0.7578150066422116,
+     0.9675990373736805
+    ],
+    "wrong_filed": 3,
+    "ms_per_file": 0.7706836734783161
+   },
+   "filename_rules": {
+    "n": 54,
+    "accuracy": 0.5370370370370371,
+    "accuracy_ci95": [
+     0.4060512701625496,
+     0.6631031100758948
+    ],
+    "macro_f1": 0.4853268569115563,
+    "coverage": 0.24074074074074073,
+    "n_answered": 13,
+    "accuracy_answered": 1.0,
+    "accuracy_answered_ci95": [
+     0.7718981569447083,
+     1.0
+    ],
+    "wrong_filed": 0
+   },
+   "majority": {
+    "n": 54,
+    "accuracy": 0.3333333333333333,
+    "accuracy_ci95": [
+     0.22241243520150356,
+     0.466392853725497
+    ],
+    "macro_f1": 0.05555555555555555,
+    "coverage": 1.0,
+    "n_answered": 54,
+    "accuracy_answered": 0.3333333333333333,
+    "accuracy_answered_ci95": [
+     0.22241243520150356,
+     0.466392853725497
+    ],
+    "wrong_filed": 36
+   }
+  },
+  "definition": "test files sharing NO exact (whitespace-normalised) chunk with any training file"
+ },
+ "test_includes_duplicates": {
+  "n": 98,
+  "methods": {
+   "shipped": {
+    "n": 98,
+    "accuracy": 0.9591836734693877,
+    "accuracy_ci95": [
+     0.899710305133373,
+     0.984015009472839
+    ],
+    "macro_f1": 0.9450818858560794,
+    "coverage": 0.9081632653061225,
+    "n_answered": 89,
+    "accuracy_answered": 0.9775280898876404,
+    "accuracy_answered_ci95": [
+     0.9217221314006669,
+     0.9938157309369058
+    ],
+    "wrong_filed": 2
+   },
+   "tfidf": {
+    "n": 98,
+    "accuracy": 0.9591836734693877,
+    "accuracy_ci95": [
+     0.899710305133373,
+     0.984015009472839
+    ],
+    "macro_f1": 0.9450818858560794,
+    "coverage": 0.9795918367346939,
+    "n_answered": 96,
+    "accuracy_answered": 0.9791666666666666,
+    "accuracy_answered_ci95": [
+     0.9271914417038554,
+     0.9942681502898627
+    ],
+    "wrong_filed": 2
+   },
+   "finetuned": {
+    "n": 98,
+    "accuracy": 0.9591836734693877,
+    "accuracy_ci95": [
+     0.899710305133373,
+     0.984015009472839
+    ],
+    "macro_f1": 0.942474358974359,
+    "coverage": 0.9795918367346939,
+    "n_answered": 96,
+    "accuracy_answered": 0.9791666666666666,
+    "accuracy_answered_ci95": [
+     0.9271914417038554,
+     0.9942681502898627
+    ],
+    "wrong_filed": 2
+   },
+   "second_opinion": {
+    "n": 98,
+    "accuracy": 0.9591836734693877,
+    "accuracy_ci95": [
+     0.899710305133373,
+     0.984015009472839
+    ],
+    "macro_f1": 0.9450818858560794,
+    "coverage": 0.9795918367346939,
+    "n_answered": 96,
+    "accuracy_answered": 0.9791666666666666,
+    "accuracy_answered_ci95": [
+     0.9271914417038554,
+     0.9942681502898627
+    ],
+    "wrong_filed": 2
+   },
+   "tfidf_content": {
+    "n": 98,
+    "accuracy": 0.9591836734693877,
+    "accuracy_ci95": [
+     0.899710305133373,
+     0.984015009472839
+    ],
+    "macro_f1": 0.9450818858560794,
+    "coverage": 0.9795918367346939,
+    "n_answered": 96,
+    "accuracy_answered": 0.96875,
+    "accuracy_answered_ci95": [
+     0.9121117385108631,
+     0.989316123222122
+    ],
+    "wrong_filed": 3
+   },
+   "finetuned_content": {
+    "n": 98,
+    "accuracy": 0.9285714285714286,
+    "accuracy_ci95": [
+     0.8598383015319639,
+     0.9649719921005007
+    ],
+    "macro_f1": 0.9071592329239389,
+    "coverage": 1.0,
+    "n_answered": 98,
+    "accuracy_answered": 0.9285714285714286,
+    "accuracy_answered_ci95": [
+     0.8598383015319639,
+     0.9649719921005007
+    ],
+    "wrong_filed": 7
+   },
+   "centroid_detection": {
+    "n": 98,
+    "accuracy": 0.8367346938775511,
+    "accuracy_ci95": [
+     0.751132386961264,
+     0.8969328437499582
+    ],
+    "macro_f1": 0.7791608391608391,
+    "coverage": 0.673469387755102,
+    "n_answered": 66,
+    "accuracy_answered": 0.9242424242424242,
+    "accuracy_answered_ci95": [
+     0.834605945487485,
+     0.9672084459353918
+    ],
+    "wrong_filed": 5,
+    "ms_per_file": 0.7706836734783161
+   },
+   "filename_rules": {
+    "n": 98,
+    "accuracy": 0.5816326530612245,
+    "accuracy_ci95": [
+     0.4826969984136946,
+     0.6744097241829652
+    ],
+    "macro_f1": 0.5858504368260465,
+    "coverage": 0.40816326530612246,
+    "n_answered": 40,
+    "accuracy_answered": 0.975,
+    "accuracy_answered_ci95": [
+     0.8711834051199223,
+     0.9955732825922052
+    ],
+    "wrong_filed": 1
+   },
+   "majority": {
+    "n": 98,
+    "accuracy": 0.21428571428571427,
+    "accuracy_ci95": [
+     0.14464436812023418,
+     0.30548210279145616
+    ],
+    "macro_f1": 0.03529411764705882,
+    "coverage": 1.0,
+    "n_answered": 98,
+    "accuracy_answered": 0.21428571428571427,
+    "accuracy_answered_ci95": [
+     0.14464436812023418,
+     0.30548210279145616
+    ],
+    "wrong_filed": 77
+   }
+  }
+ },
+ "leaky_test_files": 44,
+ "second_opinion": {
+  "shipped": true,
+  "val_tfidf": {
+   "n": 72,
+   "accuracy": 0.9722222222222222,
+   "accuracy_ci95": [
+    0.9042564183109327,
+    0.9923491385338594
+   ],
+   "macro_f1": 0.9633333333333333,
+   "coverage": 1.0,
+   "n_answered": 72,
+   "accuracy_answered": 0.9722222222222222,
+   "accuracy_answered_ci95": [
+    0.9042564183109327,
+    0.9923491385338594
+   ],
+   "wrong_filed": 2
+  },
+  "val_second_opinion": {
+   "n": 72,
+   "accuracy": 0.9722222222222222,
+   "accuracy_ci95": [
+    0.9042564183109327,
+    0.9923491385338594
+   ],
+   "macro_f1": 0.9633333333333333,
+   "coverage": 1.0,
+   "n_answered": 72,
+   "accuracy_answered": 0.9722222222222222,
+   "accuracy_answered_ci95": [
+    0.9042564183109327,
+    0.9923491385338594
+   ],
+   "wrong_filed": 2
+  },
+  "rule": "ship only if val accuracy-when-answering and wrong_filed do not get worse and coverage does not drop"
+ },
+ "guard": {
+  "enabled": true,
+  "min_words": 7,
+  "min_density": 0.612,
+  "chosen_on": "val (at most 5% of real val files rejected), then 10% margin; verified on untouched non-course half",
+  "non_course": {
+   "n_texts": 30,
+   "word_counts": [
+    71,
+    70,
+    68,
+    71,
+    65,
+    64,
+    83,
+    81,
+    86,
+    98,
+    50,
+    54,
+    88,
+    83,
+    158,
+    106,
+    22,
+    23,
+    82,
+    71,
+    93,
+    86,
+    78,
+    79,
+    71,
+    64,
+    68,
+    68,
+    500,
+    508
+   ],
+   "tuning_half": {
+    "n": 15,
+    "rejected_overall": 10,
+    "rejected_by_guard_alone": 10,
+    "already_abstained_by_model": 7
+   },
+   "untouched_half": {
+    "n": 15,
+    "rejected_overall": 9,
+    "rejected_by_guard_alone": 9,
+    "already_abstained_by_model": 4,
+    "not_rejected": [
+     "Resume of Ayesha Malik, registered nurse. Summary: seven yea",
+     "[10:02] Mom: did you eat breakfast? [10:05] Me: yes ma, had ",
+     "Weekend plan for Murree: leave Islamabad at 7 am on Saturday",
+     "Subject: broken heater delivered. Hello, I ordered an electr",
+     "Neighbourhood cleanup day! Join us this Saturday at 9 am at ",
+     "CURRICULUM VITAE. Hassan Raza. Objective: to obtain a custom"
+    ]
+   }
+  },
+  "real_file_cost": {
+   "real_test_files_sent_to_review_by_guard": 7,
+   "of_which_would_have_been_correct": 7,
+   "n_test_files_all": 98,
+   "n_test_files_leak_free": 54,
+   "on_leak_free": 5,
+   "on_val": 1,
+   "n_val": 72
+  }
+ },
+ "params": {
+  "total": 22717451,
+  "trainable": 3553163
+ },
+ "training_chunks": {
+  "finetune_per_epoch": 5039,
+  "tfidf": 5039,
+  "cap_per_course": 500,
+  "steps": 945
+ },
+ "train_info": {
+  "params_total": 22717451,
+  "params_trainable": 3553163,
+  "steps": 945,
+  "epochs_planned": 3,
+  "batch_size": 16,
+  "train_seconds": 1555.2,
+  "final_loss": 0.6237524753808975,
+  "peak_ram_mb": 928,
+  "peak_ram_note": "peak working set of the training process, measured externally"
+ },
+ "split_files": {
+  "train": {
+   "Calculus": 23,
+   "DBS": 69,
+   "DLD": 24,
+   "DiscreteMath": 22,
+   "FoC": 41,
+   "FunctionalEnglish": 49,
+   "ICT": 24,
+   "LinearAlgebra": 26,
+   "MVC": 23,
+   "OOP": 24,
+   "PS": 2
+  },
+  "val": {
+   "Calculus": 6,
+   "DBS": 16,
+   "DLD": 6,
+   "DiscreteMath": 4,
+   "FoC": 9,
+   "FunctionalEnglish": 11,
+   "ICT": 5,
+   "LinearAlgebra": 5,
+   "MVC": 5,
+   "OOP": 5,
+   "PS": 0
+  },
+  "test": {
+   "Calculus": 6,
+   "DBS": 21,
+   "DLD": 8,
+   "DiscreteMath": 8,
+   "FoC": 12,
+   "FunctionalEnglish": 15,
+   "ICT": 7,
+   "LinearAlgebra": 7,
+   "MVC": 7,
+   "OOP": 7,
+   "PS": 0
+  }
+ },
+ "unevaluable_courses": {
+  "PS": "only 2 file(s) in 2 group(s): too few to split; all used for training, no held-out evaluation"
+ },
+ "chunk_accuracy_test": {
+  "finetuned": 0.8830409356725146,
+  "tfidf": 0.9025341130604289
+ },
+ "chunk_accuracy_val": {
+  "finetuned": 0.8911917098445595,
+  "tfidf": 0.9093264248704663
+ },
+ "ms_per_file": {
+  "tfidf": 2.0078897957448913,
+  "finetuned": 183.61589795921998,
+  "shipped": 5.755153019402446
+ },
+ "shipped_backend": "tfidf",
+ "backend_picked_by": "val macro-F1 (then val NLL)",
+ "shipped_test_metrics": {
+  "n": 54,
+  "accuracy": 0.9629629629629629,
+  "accuracy_ci95": [
+   0.8746459065659669,
+   0.9897838464145869
+  ],
+  "macro_f1": 0.9346628679962014,
+  "coverage": 0.8888888888888888,
+  "n_answered": 48,
+  "accuracy_answered": 0.9791666666666666,
+  "accuracy_answered_ci95": [
+   0.8910053086246883,
+   0.9963129840206002
+  ],
+  "wrong_filed": 1
+ },
+ "per_course_shipped_leak_free": {
+  "Calculus": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "support": 4
+  },
+  "DBS": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "support": 18
+  },
+  "DLD": {
+   "precision": 1.0,
+   "recall": 0.8571428571428571,
+   "f1": 0.923076923076923,
+   "support": 7
+  },
+  "FoC": {
+   "precision": 0.875,
+   "recall": 1.0,
+   "f1": 0.9333333333333333,
+   "support": 7
+  },
+  "FunctionalEnglish": {
+   "precision": 0.8,
+   "recall": 1.0,
+   "f1": 0.888888888888889,
+   "support": 4
+  },
+  "ICT": {
+   "precision": 1.0,
+   "recall": 0.5,
+   "f1": 0.6666666666666666,
+   "support": 2
+  },
+  "LinearAlgebra": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "support": 2
+  },
+  "MVC": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "support": 6
+  },
+  "OOP": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "support": 4
+  }
+ },
+ "calibration": {
+  "finetuned": {
+   "temperature": 1.0,
+   "w_name": 1.2,
+   "threshold": 0.4,
+   "val_nll": 0.1882429653290319,
+   "content_only": {
+    "temperature": 0.7,
+    "threshold": 0.4
+   }
+  },
+  "tfidf": {
+   "temperature": 1.0,
+   "w_name": 0.8,
+   "threshold": 0.4,
+   "val_nll": 0.2679630714054708,
+   "content_only": {
+    "temperature": 0.7,
+    "threshold": 0.4
+   }
+  }
+ },
+ "evidence_filter": "alphabetic tokens only; emails/URLs stripped; tokens that only ever appear capitalised (people's names; includes the <30%-of-files case) dropped",
+ "live": {
+  "files_tested": 98,
+  "top1": "93 of 98",
+  "answered": 85,
+  "right_when_answered": 83,
+  "real_files_rejected": 1,
+  "non_course": "29 of 30",
+  "train_seconds": 1.2,
+  "note": "trained on 399 files of 11 courses; test includes near-duplicate documents across files"
+ }
+}
