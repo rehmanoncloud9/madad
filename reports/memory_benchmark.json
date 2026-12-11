@@ -1,0 +1,295 @@
+{
+ "student_model": "ACT-R (Pavlik & Anderson 2005), not FSRS",
+ "simulated": true,
+ "students": 12,
+ "results": {
+  "30 topics, 7 days, 6 reviews a day": {
+   "Random order": {
+    "exam day": {
+     "recall": 0.3447,
+     "ci95": 0.0154
+    },
+    "a month later": {
+     "recall": 0.0856,
+     "ci95": 0.0094
+    }
+   },
+   "Course order": {
+    "exam day": {
+     "recall": 0.3536,
+     "ci95": 0.0152
+    },
+    "a month later": {
+     "recall": 0.0839,
+     "ci95": 0.0071
+    }
+   },
+   "Cram, last 3 days": {
+    "exam day": {
+     "recall": 0.447,
+     "ci95": 0.0171
+    },
+    "a month later": {
+     "recall": 0.079,
+     "ci95": 0.0071
+    }
+   },
+   "Cram, twice the daily time": {
+    "exam day": {
+     "recall": 0.3768,
+     "ci95": 0.0179
+    },
+    "a month later": {
+     "recall": 0.0622,
+     "ci95": 0.0078
+    }
+   },
+   "Leitner boxes": {
+    "exam day": {
+     "recall": 0.3536,
+     "ci95": 0.0152
+    },
+    "a month later": {
+     "recall": 0.0839,
+     "ci95": 0.0071
+    }
+   },
+   "SM-2 (old Anki)": {
+    "exam day": {
+     "recall": 0.3536,
+     "ci95": 0.0152
+    },
+    "a month later": {
+     "recall": 0.0839,
+     "ci95": 0.0071
+    }
+   },
+   "Madad": {
+    "exam day": {
+     "recall": 0.3536,
+     "ci95": 0.0152
+    },
+    "a month later": {
+     "recall": 0.0839,
+     "ci95": 0.0071
+    }
+   }
+  },
+  "40 topics, 14 days, 5 reviews a day": {
+   "Random order": {
+    "exam day": {
+     "recall": 0.3431,
+     "ci95": 0.0136
+    },
+    "a month later": {
+     "recall": 0.1199,
+     "ci95": 0.0096
+    }
+   },
+   "Course order": {
+    "exam day": {
+     "recall": 0.3798,
+     "ci95": 0.0151
+    },
+    "a month later": {
+     "recall": 0.1198,
+     "ci95": 0.0094
+    }
+   },
+   "Cram, last 3 days": {
+    "exam day": {
+     "recall": 0.5561,
+     "ci95": 0.0154
+    },
+    "a month later": {
+     "recall": 0.1025,
+     "ci95": 0.0085
+    }
+   },
+   "Cram, twice the daily time": {
+    "exam day": {
+     "recall": 0.2314,
+     "ci95": 0.0136
+    },
+    "a month later": {
+     "recall": 0.0339,
+     "ci95": 0.0052
+    }
+   },
+   "Leitner boxes": {
+    "exam day": {
+     "recall": 0.3798,
+     "ci95": 0.0151
+    },
+    "a month later": {
+     "recall": 0.1198,
+     "ci95": 0.0094
+    }
+   },
+   "SM-2 (old Anki)": {
+    "exam day": {
+     "recall": 0.3798,
+     "ci95": 0.0151
+    },
+    "a month later": {
+     "recall": 0.1198,
+     "ci95": 0.0094
+    }
+   },
+   "Madad": {
+    "exam day": {
+     "recall": 0.3798,
+     "ci95": 0.0151
+    },
+    "a month later": {
+     "recall": 0.1198,
+     "ci95": 0.0094
+    }
+   }
+  },
+  "60 topics, 30 days, 6 reviews a day": {
+   "Random order": {
+    "exam day": {
+     "recall": 0.4532,
+     "ci95": 0.0111
+    },
+    "a month later": {
+     "recall": 0.2272,
+     "ci95": 0.0101
+    }
+   },
+   "Course order": {
+    "exam day": {
+     "recall": 0.5345,
+     "ci95": 0.0154
+    },
+    "a month later": {
+     "recall": 0.254,
+     "ci95": 0.0118
+    }
+   },
+   "Cram, last 3 days": {
+    "exam day": {
+     "recall": 0.801,
+     "ci95": 0.0113
+    },
+    "a month later": {
+     "recall": 0.1872,
+     "ci95": 0.0092
+    }
+   },
+   "Cram, twice the daily time": {
+    "exam day": {
+     "recall": 0.1847,
+     "ci95": 0.0105
+    },
+    "a month later": {
+     "recall": 0.0273,
+     "ci95": 0.0036
+    }
+   },
+   "Leitner boxes": {
+    "exam day": {
+     "recall": 0.5337,
+     "ci95": 0.0154
+    },
+    "a month later": {
+     "recall": 0.2539,
+     "ci95": 0.0119
+    }
+   },
+   "SM-2 (old Anki)": {
+    "exam day": {
+     "recall": 0.5345,
+     "ci95": 0.0154
+    },
+    "a month later": {
+     "recall": 0.254,
+     "ci95": 0.0118
+    }
+   },
+   "Madad": {
+    "exam day": {
+     "recall": 0.5235,
+     "ci95": 0.0145
+    },
+    "a month later": {
+     "recall": 0.25,
+     "ci95": 0.0115
+    }
+   }
+  },
+  "80 topics, 60 days, 6 reviews a day": {
+   "Random order": {
+    "exam day": {
+     "recall": 0.528,
+     "ci95": 0.0137
+    },
+    "a month later": {
+     "recall": 0.3383,
+     "ci95": 0.0101
+    }
+   },
+   "Course order": {
+    "exam day": {
+     "recall": 0.6152,
+     "ci95": 0.0119
+    },
+    "a month later": {
+     "recall": 0.3976,
+     "ci95": 0.0119
+    }
+   },
+   "Cram, last 3 days": {
+    "exam day": {
+     "recall": 0.8614,
+     "ci95": 0.0069
+    },
+    "a month later": {
+     "recall": 0.2115,
+     "ci95": 0.0083
+    }
+   },
+   "Cram, twice the daily time": {
+    "exam day": {
+     "recall": 0.1386,
+     "ci95": 0.0079
+    },
+    "a month later": {
+     "recall": 0.0205,
+     "ci95": 0.0027
+    }
+   },
+   "Leitner boxes": {
+    "exam day": {
+     "recall": 0.6169,
+     "ci95": 0.0125
+    },
+    "a month later": {
+     "recall": 0.398,
+     "ci95": 0.012
+    }
+   },
+   "SM-2 (old Anki)": {
+    "exam day": {
+     "recall": 0.6177,
+     "ci95": 0.0127
+    },
+    "a month later": {
+     "recall": 0.3982,
+     "ci95": 0.0122
+    }
+   },
+   "Madad": {
+    "exam day": {
+     "recall": 0.5753,
+     "ci95": 0.0146
+    },
+    "a month later": {
+     "recall": 0.3739,
+     "ci95": 0.0125
+    }
+   }
+  }
+ }
+}
