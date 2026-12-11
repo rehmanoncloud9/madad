@@ -38,6 +38,9 @@ dist/Madad_Setup_v3*
 
 *.md
 *.pptx
-docs/
+docs/*
+!docs/guide/
+!/README.md
+!docs/guide/*.md
 deliverables/
 labels/
