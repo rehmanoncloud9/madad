@@ -1,0 +1,173 @@
+{
+ "labeller": "AI, blinded and shuffled; not a human",
+ "labelled": 40,
+ "raw": {
+  "n": 40,
+  "good": 14,
+  "rate": 0.35,
+  "ci95": [
+   0.221,
+   0.505
+  ]
+ },
+ "verified": {
+  "n": 2,
+  "good": 0,
+  "rate": 0.0,
+  "ci95": [
+   0.0,
+   0.658
+  ]
+ },
+ "rejected": {
+  "n": 38,
+  "good": 14,
+  "rate": 0.368,
+  "ci95": [
+   0.234,
+   0.527
+  ]
+ },
+ "acceptance_rate": 0.05,
+ "acceptance_ci95": [
+  0.014,
+  0.165
+ ],
+ "seconds_per_raw_question": 27.1,
+ "seconds_per_verified_question": 541.4,
+ "rubric_failures_raw": {
+  "key_correct": 7,
+  "one_correct": 20,
+  "self_contained": 8,
+  "answerable": 1,
+  "worth_asking": 13
+ },
+ "rejected_by_reason": {
+  "giveaway_longest": {
+   "dropped": 4,
+   "were_good": 2
+  },
+  "duplicate_options": {
+   "dropped": 9,
+   "were_good": 0
+  },
+  "near_duplicate_distractor": {
+   "dropped": 8,
+   "were_good": 4
+  },
+  "evidence_not_in_passage": {
+   "dropped": 5,
+   "were_good": 4
+  },
+  "roundtrip_failed": {
+   "dropped": 1,
+   "were_good": 1
+  },
+  "key_not_in_passage": {
+   "dropped": 1,
+   "were_good": 1
+  },
+  "option_contains_option": {
+   "dropped": 1,
+   "were_good": 0
+  },
+  "answer_in_question": {
+   "dropped": 1,
+   "were_good": 0
+  },
+  "format": {
+   "dropped": 2,
+   "were_good": 0
+  },
+  "distractor_supported": {
+   "dropped": 6,
+   "were_good": 2
+  }
+ },
+ "per_course": {
+  "DBS": {
+   "raw": {
+    "n": 10,
+    "good": 5,
+    "rate": 0.5,
+    "ci95": [
+     0.237,
+     0.763
+    ]
+   },
+   "verified": {
+    "n": 1,
+    "good": 0,
+    "rate": 0.0,
+    "ci95": [
+     0.0,
+     0.793
+    ]
+   }
+  },
+  "DLD": {
+   "raw": {
+    "n": 10,
+    "good": 1,
+    "rate": 0.1,
+    "ci95": [
+     0.018,
+     0.404
+    ]
+   },
+   "verified": {
+    "n": 0,
+    "good": 0,
+    "rate": null,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "ICT": {
+   "raw": {
+    "n": 10,
+    "good": 3,
+    "rate": 0.3,
+    "ci95": [
+     0.108,
+     0.603
+    ]
+   },
+   "verified": {
+    "n": 0,
+    "good": 0,
+    "rate": null,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "OOP": {
+   "raw": {
+    "n": 10,
+    "good": 5,
+    "rate": 0.5,
+    "ci95": [
+     0.237,
+     0.763
+    ]
+   },
+   "verified": {
+    "n": 1,
+    "good": 0,
+    "rate": 0.0,
+    "ci95": [
+     0.0,
+     0.793
+    ]
+   }
+  }
+ },
+ "model": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+ "embedder": "all-MiniLM-L6-v2",
+ "seed": 11,
+ "total_seconds": 1083
+}
