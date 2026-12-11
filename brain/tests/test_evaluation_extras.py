@@ -15,6 +15,9 @@ QUESTIONS = [
 ]
 
 
+HERE = os.getcwd()
+
+
 class FakeEmbedder:
     """Deterministic model-free embedder — tests never load real models."""
 
@@ -95,7 +98,7 @@ class TestEvaluationExtras(unittest.TestCase):
                     body = f.read()
                 self.assertIn("recall@", body)
             finally:
-                os.chdir(os.path.dirname(tmp))
+                os.chdir(HERE)
 
     def test_unknown_mode_still_rejected(self):
         with self.assertRaisesRegex(Exception, "unknown mode"):
