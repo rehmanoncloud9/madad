@@ -35,3 +35,9 @@ Thumbs.db
 dist/Madad/
 dist/Madad_Setup_v3*
 .codex-build/
+
+*.md
+*.pptx
+docs/
+deliverables/
+labels/
