@@ -24,7 +24,7 @@ body.desk #dock, body.desk header, body.desk #panel, body.desk .label { visibili
 #desk .sheet { min-height: 0; min-width: 0; overflow: auto; scrollbar-width: none; display: grid; grid-template-columns: minmax(0,1fr); justify-items: center; align-items: start; }
 #desk .paper { width: min(780px, 100%); min-height: 100%; display: flex; flex-direction: column; gap: 20px; padding: 46px clamp(28px, 5vw, 72px); background: var(--paper); color: var(--ink-p); border-radius: 8px; transition: background .4s, color .4s; animation: lamp .7s var(--snap); }
 @keyframes lamp { from { opacity: 0; transform: translateY(16px); } }
-#desk .paper p, #desk .paper .work { color: var(--soft-p); } #desk .paper p.ink { color: var(--ink-p); } #desk .paper h2 { font-size: 36px; } #desk .paper > .row { margin-top: auto; }
+#desk .paper p, #desk .paper .small, #desk .paper .work { color: var(--soft-p); } #desk .paper p.ink { color: var(--ink-p); } #desk .paper h2 { font-size: 36px; } #desk .paper > .row { margin-top: auto; }
 #desk .ink:is(button) { background: var(--ink-p); color: var(--paper); font-weight: 600; padding: 12px 24px; border-radius: 99px; align-self: flex-start; } #desk button.ink:hover { opacity: .86; }
 #desk .plain { color: var(--soft-p); padding: 8px 10px; border-radius: 10px; } #desk .plain:hover:enabled { color: var(--ink-p); background: var(--rule); } #desk .plain:disabled { opacity: .3; cursor: default; }
 #desk textarea { resize: none; border: 0; background: none; color: inherit; font: inherit; outline: none; }
