@@ -7,7 +7,7 @@ rem        build.bat bench  (builds, then runs the keyword benchmark)
 
 setlocal
 set SRC=src\core\crc32.cpp src\core\json.cpp src\io\loaders.cpp src\io\course_cache.cpp src\retrieval\tokenizer.cpp src\retrieval\keyword.cpp src\retrieval\hybrid.cpp src\retrieval\rerank.cpp src\retrieval\sample.cpp src\vector\common.cpp src\vector\kdtree.cpp src\vector\lsh.cpp src\vector\hnsw.cpp src\vocab\trie.cpp src\vocab\vocabulary.cpp src\graph\concept_graph.cpp src\assess\weakness.cpp
-set FLAGS=-std=c++14 -O2 -Wall -Wextra
+set FLAGS=-std=c++14 -O2 -msse2 -mfpmath=sse -static -Wall -Wextra
 
 if not exist build mkdir build
 
