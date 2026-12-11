@@ -1,0 +1,166 @@
+{
+ "single_course_root": {
+  "Semester 1/Calculus": {
+   "courses": 1,
+   "sizes": [
+    35
+   ],
+   "unsorted": 0,
+   "names": [
+    "Calculus"
+   ]
+  },
+  "Semester 1/Discrete Mathematics": {
+   "courses": 1,
+   "sizes": [
+    28
+   ],
+   "unsorted": 0,
+   "names": [
+    "Discrete Mathematics"
+   ]
+  },
+  "Semester 1/FoC": {
+   "courses": 1,
+   "sizes": [
+    48
+   ],
+   "unsorted": 0,
+   "names": [
+    "FoC"
+   ]
+  },
+  "Semester 1/Functional English": {
+   "courses": 1,
+   "sizes": [
+    39
+   ],
+   "unsorted": 0,
+   "names": [
+    "Functional English"
+   ]
+  },
+  "Semester 1/ICT": {
+   "courses": 1,
+   "sizes": [
+    27
+   ],
+   "unsorted": 0,
+   "names": [
+    "ICT"
+   ]
+  },
+  "Semester 2/DBS": {
+   "courses": 1,
+   "sizes": [
+    101
+   ],
+   "unsorted": 0,
+   "names": [
+    "DBS"
+   ]
+  },
+  "Semester 2/DLD": {
+   "courses": 1,
+   "sizes": [
+    52
+   ],
+   "unsorted": 0,
+   "names": [
+    "DLD"
+   ]
+  },
+  "Semester 2/Linear Algebra": {
+   "courses": 1,
+   "sizes": [
+    26
+   ],
+   "unsorted": 0,
+   "names": [
+    "Linear Algebra"
+   ]
+  },
+  "Semester 2/MVC": {
+   "courses": 1,
+   "sizes": [
+    46
+   ],
+   "unsorted": 0,
+   "names": [
+    "MVC"
+   ]
+  },
+  "Semester 2/OOP": {
+   "courses": 1,
+   "sizes": [
+    31
+   ],
+   "unsorted": 0,
+   "names": [
+    "OOP"
+   ]
+  },
+  "Semester 3/Artificial Intelligence": {
+   "courses": 1,
+   "sizes": [
+    43
+   ],
+   "unsorted": 0,
+   "names": [
+    "Artificial Intelligence"
+   ]
+  },
+  "Semester 3/Computer Networks": {
+   "courses": 1,
+   "sizes": [
+    38
+   ],
+   "unsorted": 0,
+   "names": [
+    "Computer Networks"
+   ]
+  },
+  "Semester 3/Data Structures and Algorithms": {
+   "courses": 1,
+   "sizes": [
+    76
+   ],
+   "unsorted": 0,
+   "names": [
+    "Data Structures and Algorithms"
+   ]
+  },
+  "Semester 3/Information Security": {
+   "courses": 1,
+   "sizes": [
+    154
+   ],
+   "unsorted": 0,
+   "names": [
+    "Information Security"
+   ]
+  },
+  "Semester 3/Islamic Studies": {
+   "courses": 1,
+   "sizes": [
+    13
+   ],
+   "unsorted": 0,
+   "names": [
+    "Islamic Studies"
+   ]
+  },
+  "Semester 3/Probability and Statistics": {
+   "courses": 1,
+   "sizes": [
+    24
+   ],
+   "unsorted": 0,
+   "names": [
+    "Probability and Statistics"
+   ]
+  }
+ },
+ "ok": 16,
+ "total": 16
+}
