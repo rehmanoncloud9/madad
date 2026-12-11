@@ -41,6 +41,14 @@ class TestReviewDynamics(unittest.TestCase):
         self.assertLess(lapsed["stability"], st["stability"])
         self.assertEqual(lapsed["lapses"], st["lapses"] + 1)
 
+    def test_lapse_matches_published_formula(self):
+        # A 30-day memory keeps days, not minutes, after one lapse.
+        got = fsrs._post_lapse_stability(5.0, 30.0, 0.9)
+        self.assertAlmostEqual(
+            got, 2.1072 * 5 ** -0.0793 * (31 ** 0.3246 - 1) * 2.718281828 ** 0.1587,
+            places=4)
+        self.assertLess(got, 30.0)
+
     def test_desirable_difficulty(self):
         # Reviewing at LOW retrievability grows stability more than reviewing
         # immediately (the spacing effect, encoded in the formula).
@@ -84,6 +92,14 @@ class TestStore(unittest.TestCase):
                              now_ts=1000.0 + 90 * 86400)
         self.assertIn("cardC", due)   # never seen: always due, first
         self.assertEqual(due[0], "cardC")
+
+    def test_most_forgotten_card_comes_first(self):
+        fsrs.record_review("DBS", "old", 3, data_dir="data", now_ts=0.0)
+        fsrs.record_review("DBS", "recent", 3, data_dir="data",
+                           now_ts=60 * 86400.0)
+        self.assertEqual(
+            fsrs.due_cards(["recent", "old"], "DBS", data_dir="data",
+                           now_ts=90 * 86400.0), ["old", "recent"])
 
     def test_corrupt_store_fails_loud(self):
         from brain.fsrs import FSRSError, load_states
