@@ -7,6 +7,9 @@ from brain.session import (SessionError, StudySession, clear_session,
                            load_session, save_session)
 
 
+HERE = os.getcwd()
+
+
 class TestStudySession(unittest.TestCase):
     def test_add_and_prompt_history_window(self):
         s = StudySession("DBS", max_context=2)
@@ -30,7 +33,7 @@ class TestStudySession(unittest.TestCase):
                 self.assertEqual(len(loaded), 1)
                 self.assertEqual(loaded.turns[0]["answer"], "a normal form")
             finally:
-                os.chdir(os.path.dirname(tmp))
+                os.chdir(HERE)
 
     def test_missing_session_is_fresh_not_error(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -39,7 +42,7 @@ class TestStudySession(unittest.TestCase):
                 fresh = load_session("NOWHERE", data_dir="data")
                 self.assertEqual(len(fresh), 0)
             finally:
-                os.chdir(os.path.dirname(tmp))
+                os.chdir(HERE)
 
     def test_corrupt_session_fails_loud(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -52,7 +55,7 @@ class TestStudySession(unittest.TestCase):
                 with self.assertRaises(SessionError):
                     load_session("BAD", data_dir="data")
             finally:
-                os.chdir(os.path.dirname(tmp))
+                os.chdir(HERE)
 
     def test_clear_removes_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -63,7 +66,7 @@ class TestStudySession(unittest.TestCase):
                 self.assertTrue(clear_session("OOP", data_dir="data"))
                 self.assertFalse(clear_session("OOP", data_dir="data"))
             finally:
-                os.chdir(os.path.dirname(tmp))
+                os.chdir(HERE)
 
 
 if __name__ == "__main__":
