@@ -3,6 +3,9 @@ import tempfile
 import unittest
 
 
+HERE = os.getcwd()
+
+
 class TestDoctor(unittest.TestCase):
     def test_broken_optional_import_stays_contained(self):
         """A torch/DLL-style OSError from the optional import must be
@@ -42,7 +45,7 @@ class TestDoctor(unittest.TestCase):
                               if i["name"] == "sentence-transformers"]
                 self.assertEqual(len(fast_probe), 1)
             finally:
-                os.chdir(os.path.dirname(tmp))
+                os.chdir(HERE)
 
     def test_missing_engine_reported_unhealthy(self):
         from brain.doctor import run_doctor
@@ -57,7 +60,7 @@ class TestDoctor(unittest.TestCase):
                 self.assertIn("engine binary", names)
                 self.assertIn("registry", names)  # missing registry too
             finally:
-                os.chdir(os.path.dirname(tmp))
+                os.chdir(HERE)
 
     def test_healthy_minimal_install(self):
         import json
@@ -97,7 +100,7 @@ class TestDoctor(unittest.TestCase):
                 self.assertIn("[OK  ] engine binary", text)
                 self.assertIn("[OK  ] course DBS", text)
             finally:
-                os.chdir(os.path.dirname(tmp))
+                os.chdir(HERE)
 
     def test_optional_failures_keep_health(self):
         from brain.doctor import run_doctor
@@ -112,7 +115,7 @@ class TestDoctor(unittest.TestCase):
                 # Engine still missing -> unhealthy for the required part.
                 self.assertFalse(report.healthy)
             finally:
-                os.chdir(os.path.dirname(tmp))
+                os.chdir(HERE)
 
 
 if __name__ == "__main__":
