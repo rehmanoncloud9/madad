@@ -1748,6 +1748,24 @@ static void test_best_window_snippet() {
     CHECK(make_snippet(text, none).size() > 0);
 }
 
+// Repeated slides embed to identical vectors. x87 rounding once made greedy
+// descent bounce between such twins forever, so this must simply finish.
+static void test_hnsw_identical_vectors_terminate() {
+    const uint32_t n = 400, dim = 48;
+    Vec<float> raw;
+    for (uint32_t i = 0; i < n; ++i)
+        for (uint32_t d = 0; d < dim; ++d)
+            raw.push_back(static_cast<float>(
+                std::sin(0.37 * (i % 9 + 1) * (d + 1)) / 3.0));
+    NormalizedVectors vectors;
+    vectors.build(raw.begin(), n, dim);
+    Hnsw hnsw(4, 32);
+    hnsw.build(vectors);
+    Vec<ScoredDoc> got = hnsw.search(vectors.row(5), 10, 64);
+    CHECK(got.size() == 10);
+    CHECK(got[0].score > 0.999);
+}
+
 static void test_hnsw_hardening_and_edge_cases() {
     // 1. Empty vector corpus
     {
@@ -1917,6 +1935,7 @@ int main(int argc, char** argv) {
     test_revision_pack_composes_existing_pieces();
     test_parse_query_syntax();
     test_hnsw_recall_and_roundtrip();
+    test_hnsw_identical_vectors_terminate();
     test_hnsw_hardening_and_edge_cases();
     test_mmr_diversify();
     test_wildcard_vocab_expansion();
