@@ -1,0 +1,7 @@
+Madad includes these open works, each under its own licence:
+Qwen2.5-1.5B-Instruct (Alibaba Cloud) - Apache License 2.0
+all-MiniLM-L6-v2 (sentence-transformers) - Apache License 2.0
+llama.cpp - MIT License
+three.js - MIT License
+Python and its packages (FastAPI, uvicorn, NumPy, onnxruntime, tokenizers,
+pypdf, python-pptx, python-docx, lxml, Pillow) - see their licences
