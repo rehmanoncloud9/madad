@@ -1,0 +1,30 @@
+{
+ "results": {
+  "search": {
+   "ok": true,
+   "s": 0.55
+  },
+  "ask": {
+   "ok": true,
+   "s": 8.62
+  },
+  "refuse": {
+   "ok": false,
+   "s": 4.47
+  },
+  "quiz": {
+   "ok": true,
+   "s": 2.02
+  },
+  "plan": {
+   "ok": true,
+   "s": 0.02
+  },
+  "organize": {
+   "ok": true,
+   "s": 27.29
+  }
+ },
+ "outside_connections_seen": [],
+ "attempts_blocked": 0
+}
