@@ -115,25 +115,45 @@ def ingest_folder(folder: str, course_id: str, semester: str, data_dir: str,
                   embedder, default_doc_type: str = "lecture") -> IngestReport:
     if not os.path.isdir(folder):
         raise FileNotFoundError(f"ingest folder not found: {folder}")
+    files, ignored = discover_files(folder)
+    report = ingest_files([(os.path.join(folder, rel), rel) for rel in files],
+                          course_id, semester, data_dir, embedder,
+                          default_doc_type=default_doc_type,
+                          source_label=folder)
+    report.ignored_dirs = ignored
+    return report
 
+
+def ingest_files(files: list, course_id: str, semester: str, data_dir: str,
+                 embedder, default_doc_type: str = "lecture", *,
+                 parse_fn=None, registry_extra: dict | None = None,
+                 doc_types: dict | None = None,
+                 source_label: str = "the given files") -> IngestReport:
+    """Index an explicit list of (full_path, rel_name) as one course.
+
+    parse_fn(full_path) -> [ParsedUnit] lets callers supply cached parses;
+    doc_types maps rel_name -> doc_type overrides. Everything else (temp-dir
+    swap, preserved quizzes/graph, registry entry) is identical to ingest_folder.
+    """
+    parse = parse_fn or parsers.parse_file
     report = IngestReport(course_id=course_id)
     chunks = []
 
-    files, report.ignored_dirs = discover_files(folder)
-    for rel in files:
-        full = os.path.join(folder, rel)
-        if not parsers.supported(full):
+    for full, rel in files:
+        if parse_fn is None and not parsers.supported(full):
             report.files.append(FileStatus(rel, "unsupported",
                                            f"no parser for {os.path.splitext(rel)[1]!r}"))
             continue
         try:
-            units = parsers.parse_file(full)
+            units = parse(full)
         except parsers.ParseFailure as e:
             report.files.append(FileStatus(rel, "failed", str(e)))
             continue
 
         for unit in units:
-            unit.text = cleaning.clean_text(unit.text)
+            unit.text = cleaning.strip_legal(cleaning.clean_text(unit.text))
+        for unit, text in zip(units, cleaning.strip_running_lines([u.text for u in units])):
+            unit.text = text
         pieces = chunking.chunk_units(units)
 
         if not pieces:
@@ -141,7 +161,7 @@ def ingest_folder(folder: str, course_id: str, semester: str, data_dir: str,
                                            "no extractable text (may need OCR)"))
             continue
 
-        doc_type = _infer_doc_type(rel, default_doc_type)
+        doc_type = (doc_types or {}).get(rel) or _infer_doc_type(rel, default_doc_type)
         ocr_confs = [u.ocr_confidence for u in units if u.ocr_confidence is not None]
         for seq, piece in enumerate(pieces):
             chunks.append(Chunk(
@@ -166,7 +186,7 @@ def ingest_folder(folder: str, course_id: str, semester: str, data_dir: str,
 
     if not chunks:
         raise parsers.ParseFailure(
-            f"no chunks produced from {folder} — nothing was ingestible")
+            f"no chunks produced from {source_label} — nothing was ingestible")
 
     # Embeddings, row-aligned with the chunk file (contract invariant).
     embeddings = embedder.embed([c.text for c in chunks])
@@ -196,9 +216,19 @@ def ingest_folder(folder: str, course_id: str, semester: str, data_dir: str,
             src = os.path.join(final_dir, keep)
             if os.path.exists(src):
                 shutil.copy2(src, os.path.join(tmp_dir, keep))
-        if os.path.exists(final_dir):
-            shutil.rmtree(final_dir)
-        os.rename(tmp_dir, final_dir)
+        old_dir = final_dir + ".old"
+        if os.path.exists(old_dir):
+            shutil.rmtree(old_dir)
+        had_old = os.path.exists(final_dir)
+        if had_old:
+            os.rename(final_dir, old_dir)
+        try:
+            os.rename(tmp_dir, final_dir)
+        except Exception:
+            if had_old:
+                os.rename(old_dir, final_dir)  # roll back: previous index intact
+            raise
+        shutil.rmtree(old_dir, ignore_errors=True)
     except Exception:
         shutil.rmtree(tmp_dir, ignore_errors=True)
         raise
@@ -219,5 +249,44 @@ def ingest_folder(folder: str, course_id: str, semester: str, data_dir: str,
         # must still read the dimension from the embedding file header.
         "embedding_model": getattr(embedder, "model_name", "unknown"),
         "embedding_dimension": report.embedding_dimension,
+        **(registry_extra or {}),
     })
     return report
+
+
+def reclean(course_id: str, data_dir: str, embedder) -> dict:
+    """Apply today's cleaning to a course indexed by an older version, without
+    its source files. Only changed passages are embedded again; a passage that
+    was nothing but boilerplate is dropped. IDs stay, so saved references work."""
+    from .interface_files import read_chunk_file, read_embedding_file, read_registry
+    reg_path = os.path.join(data_dir, "registry.json")
+    entry = read_registry(reg_path)[course_id]
+    path = {k: os.path.join(data_dir, v) for k, v in entry["index_paths"].items()}
+    chunks = read_chunk_file(path["chunks"])
+    vectors = read_embedding_file(path["embeddings"])
+    files: dict = {}
+    for i, c in enumerate(chunks):
+        files.setdefault(c.source_file, []).append(i)
+    text = [c.text for c in chunks]
+    for rows in files.values():
+        legal = [cleaning.strip_legal(text[i]) for i in rows]
+        for i, t in zip(rows, cleaning.strip_running_lines(legal)):
+            text[i] = t
+    keep = [i for i, t in enumerate(text) if len(t.split()) >= chunking.MIN_CHUNK_TOKENS]
+    changed = [i for i in keep if text[i] != chunks[i].text]
+    if not changed and len(keep) == len(chunks):
+        return {"changed": 0, "dropped": 0}
+    vectors = vectors.copy()
+    if changed:
+        vectors[changed] = embedder.embed([text[i] for i in changed])
+    for i in changed:
+        chunks[i].text = text[i]
+    kept = [chunks[i] for i in keep]
+    # Write all three beside the originals first, then swap them in together.
+    write_chunk_file(path["chunks"] + ".new", kept)
+    write_embedding_file(path["embeddings"] + ".new", vectors[keep])
+    write_tfidf_vocab(path["tfidf_vocab"] + ".new", build_tfidf_vocab([c.text for c in kept]))
+    for p in path.values():
+        os.replace(p + ".new", p)
+    update_registry(reg_path, course_id, {**entry, "chunk_count": len(kept)})
+    return {"changed": len(changed), "dropped": len(chunks) - len(kept)}
