@@ -6,6 +6,9 @@ import unittest
 from brain.config import ConfigError, apply_config, load_config
 
 
+HERE = os.getcwd()
+
+
 class TestLoadConfig(unittest.TestCase):
     def test_missing_file_is_empty(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -13,7 +16,7 @@ class TestLoadConfig(unittest.TestCase):
             try:
                 self.assertEqual(load_config(), {})
             finally:
-                os.chdir(os.path.dirname(tmp))
+                os.chdir(HERE)
 
     def test_valid_config_read(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -25,7 +28,7 @@ class TestLoadConfig(unittest.TestCase):
                 self.assertEqual(cfg["k"], 10)
                 self.assertEqual(cfg["mode"], "keyword")
             finally:
-                os.chdir(os.path.dirname(tmp))
+                os.chdir(HERE)
 
     def test_corrupt_json_fails_loud(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -36,7 +39,7 @@ class TestLoadConfig(unittest.TestCase):
                 with self.assertRaises(ConfigError):
                     load_config()
             finally:
-                os.chdir(os.path.dirname(tmp))
+                os.chdir(HERE)
 
     def test_unknown_key_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -47,7 +50,7 @@ class TestLoadConfig(unittest.TestCase):
                 with self.assertRaisesRegex(ConfigError, "unknown key"):
                     load_config()
             finally:
-                os.chdir(os.path.dirname(tmp))
+                os.chdir(HERE)
 
 
 class _Args:
