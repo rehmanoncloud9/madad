@@ -1,0 +1,1301 @@
+{
+ "model": "proof_mlp",
+ "format_version": 1,
+ "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+ "params": 470785,
+ "threshold": 0.31893080472946167,
+ "threshold_target": {
+  "precision_supported": 0.95,
+  "reached_on_val": true
+ },
+ "feature_names": [
+  "cos_best",
+  "cos_gap",
+  "contain_best",
+  "contain_all",
+  "idf_contain_best",
+  "idf_contain_all",
+  "bigram_best",
+  "trigram_best",
+  "cbigram_all",
+  "order_inv",
+  "num_missing_all",
+  "num_missing_best",
+  "claim_num_cnt",
+  "neg_claim_only",
+  "neg_evid_only",
+  "quant_claim_only",
+  "quant_evid_only",
+  "antonym_hits",
+  "rare_missing_cnt",
+  "rare_missing_frac",
+  "claim_len",
+  "len_ratio"
+ ],
+ "epochs_run": 8,
+ "best_val_loss": 0.10205454379320145,
+ "data": {
+  "split": "by source file (no file in more than one split)",
+  "pairs_total": 100840,
+  "per_split": {
+   "train": {
+    "pairs": 86956,
+    "positive": 43478,
+    "negative": 43478
+   },
+   "val": {
+    "pairs": 11480,
+    "positive": 5740,
+    "negative": 5740
+   },
+   "test": {
+    "pairs": 2404,
+    "positive": 1202,
+    "negative": 1202
+   }
+  },
+  "uniqueness": {
+   "train": {
+    "unique_claim_texts": 33873,
+    "unique_source_sentences": 11140,
+    "courses": {
+     "MVC": 10179,
+     "DiscreteMath": 13521,
+     "PS": 12917,
+     "Calculus": 9098,
+     "OOP": 15423,
+     "LinearAlgebra": 13121,
+     "FunctionalEnglish": 7661,
+     "DBS": 2042,
+     "ICT": 1937,
+     "DLD": 586,
+     "FoC": 471
+    }
+   },
+   "val": {
+    "unique_claim_texts": 10236,
+    "unique_source_sentences": 3792,
+    "courses": {
+     "PS": 2520,
+     "DLD": 214,
+     "MVC": 4851,
+     "LinearAlgebra": 1618,
+     "DiscreteMath": 739,
+     "OOP": 949,
+     "FoC": 126,
+     "DBS": 288,
+     "FunctionalEnglish": 74,
+     "ICT": 79,
+     "Calculus": 22
+    }
+   },
+   "test": {
+    "unique_claim_texts": 1941,
+    "unique_source_sentences": 728,
+    "courses": {
+     "ICT": 214,
+     "DLD": 255,
+     "OOP": 788,
+     "DBS": 239,
+     "LinearAlgebra": 247,
+     "DiscreteMath": 394,
+     "MVC": 110,
+     "FoC": 89,
+     "FunctionalEnglish": 36,
+     "Calculus": 32
+    }
+   }
+  },
+  "type_counts": {
+   "train": {
+    "flip_known": 7152,
+    "pos_orig": 28991,
+    "neg_number": 7176,
+    "rw_syn": 8461,
+    "neg_negation": 8286,
+    "neg_hard": 8150,
+    "rw_marker": 1028,
+    "rw_numword": 957,
+    "rw_paren": 1551,
+    "flip_extra": 4256,
+    "neg_term_swap": 8284,
+    "rw_contract": 1445,
+    "rw_quant_eq": 1029,
+    "neg_so_swap": 174,
+    "rw_passive": 16
+   },
+   "val": {
+    "pos_orig": 3890,
+    "rw_syn": 1053,
+    "neg_number": 877,
+    "neg_hard": 1119,
+    "neg_negation": 1118,
+    "flip_extra": 600,
+    "rw_numword": 96,
+    "neg_term_swap": 1119,
+    "rw_contract": 169,
+    "flip_known": 884,
+    "rw_quant_eq": 178,
+    "rw_marker": 149,
+    "rw_paren": 202,
+    "neg_so_swap": 23,
+    "rw_passive": 3
+   },
+   "test": {
+    "pos_orig": 830,
+    "neg_hard": 257,
+    "neg_term_swap": 257,
+    "rw_syn": 218,
+    "neg_negation": 258,
+    "flip_extra": 130,
+    "neg_number": 103,
+    "flip_known": 192,
+    "rw_paren": 41,
+    "rw_quant_eq": 22,
+    "rw_contract": 50,
+    "rw_numword": 21,
+    "rw_marker": 19,
+    "rw_passive": 1,
+    "neg_so_swap": 5
+   }
+  },
+  "unique_texts_embedded": 87362,
+  "generator_summary": {
+   "train": {
+    "pairs": 86956,
+    "files": 196
+   },
+   "val": {
+    "pairs": 11480,
+    "files": 123
+   },
+   "test": {
+    "pairs": 2404,
+    "files": 178
+   },
+   "unique_texts": 87362,
+   "type_counts": {
+    "train|flip_known": 7152,
+    "train|pos_orig": 28991,
+    "train|neg_number": 7176,
+    "train|rw_syn": 8461,
+    "train|neg_negation": 8286,
+    "train|neg_hard": 8150,
+    "train|rw_marker": 1028,
+    "train|rw_numword": 957,
+    "test|pos_orig": 830,
+    "val|pos_orig": 3890,
+    "train|rw_paren": 1551,
+    "train|flip_extra": 4256,
+    "train|neg_term_swap": 8284,
+    "val|rw_syn": 1053,
+    "test|neg_hard": 257,
+    "train|rw_contract": 1445,
+    "train|rw_quant_eq": 1029,
+    "test|neg_term_swap": 257,
+    "train|neg_so_swap": 174,
+    "val|neg_number": 877,
+    "val|neg_hard": 1119,
+    "val|neg_negation": 1118,
+    "test|rw_syn": 218,
+    "val|flip_extra": 600,
+    "val|rw_numword": 96,
+    "test|neg_negation": 258,
+    "val|neg_term_swap": 1119,
+    "val|rw_contract": 169,
+    "test|flip_extra": 130,
+    "val|flip_known": 884,
+    "test|neg_number": 103,
+    "val|rw_quant_eq": 178,
+    "val|rw_marker": 149,
+    "val|rw_paren": 202,
+    "test|flip_known": 192,
+    "val|neg_so_swap": 23,
+    "test|rw_paren": 41,
+    "test|rw_quant_eq": 22,
+    "test|rw_contract": 50,
+    "test|rw_numword": 21,
+    "test|rw_marker": 19,
+    "train|rw_passive": 16,
+    "test|rw_passive": 1,
+    "val|rw_passive": 3,
+    "test|neg_so_swap": 5
+   }
+  }
+ },
+ "synthetic_test": {
+  "model_system": {
+   "name": "model_system",
+   "auc_test": 0.9903135650233527,
+   "acc_best_thr": 0.949667221297837,
+   "thr_best_acc": 0.4641360472142696,
+   "precision_best_thr": 0.9405052974735126,
+   "recall_best_thr": 0.9600665557404326,
+   "f1_best_thr": 0.9501852614244546,
+   "p95_reachable_on_val": true,
+   "thr_p95": 0.31893080472946167,
+   "val_precision": 0.9501014884979703,
+   "val_recall": 0.9785714285714285,
+   "test_precision_p95": 0.9291964996022275,
+   "test_recall_p95": 0.9717138103161398,
+   "test_acc_p95": 0.9488352745424293,
+   "per_type_correct": {
+    "flip_extra": {
+     "n": 130,
+     "correct": 0.7461538461538462
+    },
+    "flip_known": {
+     "n": 192,
+     "correct": 0.9375
+    },
+    "neg_hard": {
+     "n": 257,
+     "correct": 1.0
+    },
+    "neg_negation": {
+     "n": 258,
+     "correct": 1.0
+    },
+    "neg_number": {
+     "n": 103,
+     "correct": 1.0
+    },
+    "neg_so_swap": {
+     "n": 5,
+     "correct": 0.4
+    },
+    "neg_term_swap": {
+     "n": 257,
+     "correct": 0.8404669260700389
+    },
+    "pos_orig": {
+     "n": 830,
+     "correct": 1.0
+    },
+    "rw_contract": {
+     "n": 50,
+     "correct": 0.86
+    },
+    "rw_marker": {
+     "n": 19,
+     "correct": 1.0
+    },
+    "rw_numword": {
+     "n": 21,
+     "correct": 0.9523809523809523
+    },
+    "rw_paren": {
+     "n": 41,
+     "correct": 0.9512195121951219
+    },
+    "rw_passive": {
+     "n": 1,
+     "correct": 0.0
+    },
+    "rw_quant_eq": {
+     "n": 22,
+     "correct": 1.0
+    },
+    "rw_syn": {
+     "n": 218,
+     "correct": 0.8944954128440367
+    }
+   }
+  },
+  "model_only": {
+   "name": "model_only",
+   "auc_test": 0.9903135650233527,
+   "acc_best_thr": 0.949667221297837,
+   "thr_best_acc": 0.4641360472142696,
+   "precision_best_thr": 0.9405052974735126,
+   "recall_best_thr": 0.9600665557404326,
+   "f1_best_thr": 0.9501852614244546,
+   "p95_reachable_on_val": true,
+   "thr_p95": 0.31893080472946167,
+   "val_precision": 0.9501014884979703,
+   "val_recall": 0.9785714285714285,
+   "test_precision_p95": 0.9291964996022275,
+   "test_recall_p95": 0.9717138103161398,
+   "test_acc_p95": 0.9488352745424293,
+   "per_type_correct": {
+    "flip_extra": {
+     "n": 130,
+     "correct": 0.7461538461538462
+    },
+    "flip_known": {
+     "n": 192,
+     "correct": 0.9375
+    },
+    "neg_hard": {
+     "n": 257,
+     "correct": 1.0
+    },
+    "neg_negation": {
+     "n": 258,
+     "correct": 1.0
+    },
+    "neg_number": {
+     "n": 103,
+     "correct": 1.0
+    },
+    "neg_so_swap": {
+     "n": 5,
+     "correct": 0.4
+    },
+    "neg_term_swap": {
+     "n": 257,
+     "correct": 0.8404669260700389
+    },
+    "pos_orig": {
+     "n": 830,
+     "correct": 1.0
+    },
+    "rw_contract": {
+     "n": 50,
+     "correct": 0.86
+    },
+    "rw_marker": {
+     "n": 19,
+     "correct": 1.0
+    },
+    "rw_numword": {
+     "n": 21,
+     "correct": 0.9523809523809523
+    },
+    "rw_paren": {
+     "n": 41,
+     "correct": 0.9512195121951219
+    },
+    "rw_passive": {
+     "n": 1,
+     "correct": 0.0
+    },
+    "rw_quant_eq": {
+     "n": 22,
+     "correct": 1.0
+    },
+    "rw_syn": {
+     "n": 218,
+     "correct": 0.8944954128440367
+    }
+   }
+  },
+  "cosine_threshold": {
+   "name": "cosine_threshold",
+   "auc_test": 0.9455247909058945,
+   "acc_best_thr": 0.8660565723793677,
+   "thr_best_acc": 0.99502716422081,
+   "precision_best_thr": 0.9347826086956522,
+   "recall_best_thr": 0.7870216306156406,
+   "f1_best_thr": 0.8545618789521229,
+   "p95_reachable_on_val": true,
+   "thr_p95": 0.9977197051048279,
+   "val_precision": 0.950136612021858,
+   "val_recall": 0.7270034843205575,
+   "test_precision_p95": 0.9699331848552338,
+   "test_recall_p95": 0.7246256239600666,
+   "test_acc_p95": 0.85108153078203,
+   "per_type_correct": {
+    "flip_extra": {
+     "n": 130,
+     "correct": 0.9692307692307692
+    },
+    "flip_known": {
+     "n": 192,
+     "correct": 0.9375
+    },
+    "neg_hard": {
+     "n": 257,
+     "correct": 1.0
+    },
+    "neg_negation": {
+     "n": 258,
+     "correct": 0.9689922480620154
+    },
+    "neg_number": {
+     "n": 103,
+     "correct": 0.970873786407767
+    },
+    "neg_so_swap": {
+     "n": 5,
+     "correct": 1.0
+    },
+    "neg_term_swap": {
+     "n": 257,
+     "correct": 1.0
+    },
+    "pos_orig": {
+     "n": 830,
+     "correct": 1.0
+    },
+    "rw_contract": {
+     "n": 50,
+     "correct": 0.26
+    },
+    "rw_marker": {
+     "n": 19,
+     "correct": 0.0
+    },
+    "rw_numword": {
+     "n": 21,
+     "correct": 0.14285714285714285
+    },
+    "rw_paren": {
+     "n": 41,
+     "correct": 0.024390243902439025
+    },
+    "rw_passive": {
+     "n": 1,
+     "correct": 0.0
+    },
+    "rw_quant_eq": {
+     "n": 22,
+     "correct": 0.09090909090909091
+    },
+    "rw_syn": {
+     "n": 218,
+     "correct": 0.10091743119266056
+    }
+   }
+  },
+  "word_containment": {
+   "name": "word_containment",
+   "auc_test": 0.7757176752002348,
+   "acc_best_thr": 0.7558236272878536,
+   "thr_best_acc": 1.0,
+   "precision_best_thr": 0.7296489917849142,
+   "recall_best_thr": 0.8128119800332779,
+   "f1_best_thr": 0.7689885871704054,
+   "p95_reachable_on_val": false
+  },
+  "claim_only_tfidf": {
+   "name": "claim_only_tfidf",
+   "auc_test": 0.7255921910515198,
+   "acc_best_thr": 0.64891846921797,
+   "thr_best_acc": 0.43396640804111203,
+   "precision_best_thr": 0.6280400572246065,
+   "recall_best_thr": 0.7304492512479202,
+   "f1_best_thr": 0.6753846153846154,
+   "p95_reachable_on_val": true,
+   "thr_p95": 0.9195720095303974,
+   "val_precision": 0.9538461538461539,
+   "val_recall": 0.06480836236933799,
+   "test_precision_p95": 0.9620253164556962,
+   "test_recall_p95": 0.0632279534109817,
+   "test_acc_p95": 0.5303660565723793,
+   "per_type_correct": {
+    "flip_extra": {
+     "n": 130,
+     "correct": 0.9923076923076923
+    },
+    "flip_known": {
+     "n": 192,
+     "correct": 1.0
+    },
+    "neg_hard": {
+     "n": 257,
+     "correct": 1.0
+    },
+    "neg_negation": {
+     "n": 258,
+     "correct": 1.0
+    },
+    "neg_number": {
+     "n": 103,
+     "correct": 1.0
+    },
+    "neg_so_swap": {
+     "n": 5,
+     "correct": 1.0
+    },
+    "neg_term_swap": {
+     "n": 257,
+     "correct": 0.9922178988326849
+    },
+    "pos_orig": {
+     "n": 830,
+     "correct": 0.00963855421686747
+    },
+    "rw_contract": {
+     "n": 50,
+     "correct": 0.2
+    },
+    "rw_marker": {
+     "n": 19,
+     "correct": 0.0
+    },
+    "rw_numword": {
+     "n": 21,
+     "correct": 0.047619047619047616
+    },
+    "rw_paren": {
+     "n": 41,
+     "correct": 0.0
+    },
+    "rw_passive": {
+     "n": 1,
+     "correct": 0.0
+    },
+    "rw_quant_eq": {
+     "n": 22,
+     "correct": 0.0
+    },
+    "rw_syn": {
+     "n": 218,
+     "correct": 0.26146788990825687
+    }
+   }
+  },
+  "claim_only_minilm": {
+   "name": "claim_only_minilm",
+   "auc_test": 0.617276114960922,
+   "acc_best_thr": 0.5894342762063228,
+   "thr_best_acc": 0.4783484786036214,
+   "precision_best_thr": 0.5651910248635537,
+   "recall_best_thr": 0.7753743760399334,
+   "f1_best_thr": 0.653805682216766,
+   "p95_reachable_on_val": false
+  }
+ },
+ "leakage_check": {
+  "claim_only_tfidf_test_acc": 0.64891846921797,
+  "claim_only_tfidf_test_auc": 0.7255921910515198,
+  "claim_only_minilm_test_acc": 0.5894342762063228,
+  "claim_only_minilm_test_auc": 0.617276114960922
+ },
+ "skew_check": {
+  "n": 300,
+  "verdict_agreement": 1.0,
+  "max_abs_score_diff": 0.0013248920440673828
+ },
+ "hard_set": {
+  "n": 60,
+  "positives": 30,
+  "negatives": 30,
+  "note": "hand-authored, never tuned on; threshold taken from synthetic val",
+  "model_system": {
+   "accuracy": 0.4666666666666667,
+   "precision_supported": 0.0,
+   "recall_supported": 0.0,
+   "f1": 0.0,
+   "auc": 0.4461111111111111,
+   "withheld_wrongly": 30,
+   "let_through_wrongly": 2
+  },
+  "per_topic_accuracy": {
+   "Calculus": {
+    "n": 12,
+    "accuracy": 0.4166666666666667
+   },
+   "Databases": {
+    "n": 12,
+    "accuracy": 0.5
+   },
+   "Linear algebra": {
+    "n": 12,
+    "accuracy": 0.4166666666666667
+   },
+   "Logic design": {
+    "n": 12,
+    "accuracy": 0.5
+   },
+   "OOP": {
+    "n": 12,
+    "accuracy": 0.5
+   }
+  },
+  "cosine_threshold": {
+   "auc": 0.6266666666666667,
+   "at_synthetic_p95_thr": {
+    "threshold": 0.9977197051048279,
+    "accuracy": 0.5,
+    "precision_supported": NaN,
+    "recall_supported": 0.0
+   },
+   "at_synthetic_best_acc_thr": {
+    "threshold": 0.99502716422081,
+    "accuracy": 0.5,
+    "precision_supported": NaN,
+    "recall_supported": 0.0
+   }
+  },
+  "word_containment": {
+   "auc": 0.3761111111111111,
+   "at_synthetic_best_acc_thr": {
+    "threshold": 1.0,
+    "accuracy": 0.45,
+    "precision_supported": 0.0,
+    "recall_supported": 0.0
+   }
+  },
+  "claim_only_tfidf": {
+   "auc": 0.43777777777777777,
+   "accuracy": 0.4666666666666667,
+   "precision_supported": 0.4791666666666667,
+   "recall_supported": 0.7666666666666667
+  },
+  "claim_only_minilm": {
+   "auc": 0.5411111111111111,
+   "accuracy": 0.5333333333333333,
+   "precision_supported": 0.5227272727272727,
+   "recall_supported": 0.7666666666666667
+  },
+  "rules_only": {
+   "accuracy": 0.4666666666666667,
+   "precision_supported": 0.375,
+   "recall_supported": 0.1
+  },
+  "items": [
+   {
+    "id": "OOP-1a",
+    "topic": "OOP",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: built, cre, object'"
+    ]
+   },
+   {
+    "id": "OOP-1b",
+    "topic": "OOP",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: belong, individual, rather",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "OOP-1c",
+    "topic": "OOP",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0979,
+    "reasons": [
+     "terms not in source: keep, separate"
+    ]
+   },
+   {
+    "id": "OOP-1d",
+    "topic": "OOP",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim uses each that the source does not"
+    ]
+   },
+   {
+    "id": "OOP-2a",
+    "topic": "OOP",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: behav, child, redefine",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "OOP-2b",
+    "topic": "OOP",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0005,
+    "reasons": [
+     "terms not in source: superclass'",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "OOP-2c",
+    "topic": "OOP",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0001,
+    "reasons": [
+     "source negates something the claim states positively",
+     "terms not in source: acces",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "OOP-2d",
+    "topic": "OOP",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: overrid"
+    ]
+   },
+   {
+    "id": "OOP-3a",
+    "topic": "OOP",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: chosen"
+    ]
+   },
+   {
+    "id": "OOP-3b",
+    "topic": "OOP",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: accord, compiler, decid"
+    ]
+   },
+   {
+    "id": "OOP-3c",
+    "topic": "OOP",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: choos, execution"
+    ]
+   },
+   {
+    "id": "OOP-3d",
+    "topic": "OOP",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim uses only that the source does not",
+     "terms not in source: packag"
+    ]
+   },
+   {
+    "id": "Databases-1a",
+    "topic": "Databases",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim uses may that the source does not",
+     "terms not in source: identifi",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "Databases-1b",
+    "topic": "Databases",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: consistent, link, stay"
+    ]
+   },
+   {
+    "id": "Databases-1c",
+    "topic": "Databases",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim uses may that the source does not"
+    ]
+   },
+   {
+    "id": "Databases-1d",
+    "topic": "Databases",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim uses must/only that the source does not",
+     "terms not in source: reference",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "Databases-2a",
+    "topic": "Databases",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: cut, repeat, smaller, splitt",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "Databases-2b",
+    "topic": "Databases",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: beyond, eliminat, goe"
+    ]
+   },
+   {
+    "id": "Databases-2c",
+    "topic": "Databases",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0042,
+    "reasons": [
+     "claim uses only that the source does not"
+    ]
+   },
+   {
+    "id": "Databases-2d",
+    "topic": "Databases",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim negates something the source does not"
+    ]
+   },
+   {
+    "id": "Databases-3a",
+    "topic": "Databases",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: appli, transaction'"
+    ]
+   },
+   {
+    "id": "Databases-3b",
+    "topic": "Databases",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim negates something the source does not",
+     "terms not in source: crash, guarante, lost"
+    ]
+   },
+   {
+    "id": "Databases-3c",
+    "topic": "Databases",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim negates something the source does not",
+     "claim uses each that the source does not",
+     "terms not in source: concurrent, ensur, intermediate, other'"
+    ]
+   },
+   {
+    "id": "Databases-3d",
+    "topic": "Databases",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "source negates something the claim states positively",
+     "claim uses partially that the source does not",
+     "terms not in source: appli, committ, eventual"
+    ]
+   },
+   {
+    "id": "Calculus-1a",
+    "topic": "Calculus",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0003,
+    "reasons": [
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "Calculus-1b",
+    "topic": "Calculus",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: ris",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "Calculus-1c",
+    "topic": "Calculus",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim negates something the source does not",
+     "terms not in source: grow"
+    ]
+   },
+   {
+    "id": "Calculus-1d",
+    "topic": "Calculus",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "most key words of the claim are not in the source"
+    ]
+   },
+   {
+    "id": "Calculus-2a",
+    "topic": "Calculus",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: antiderivative', subtract",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "Calculus-2b",
+    "topic": "Calculus",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0006,
+    "reasons": [
+     "terms not in source: link",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "Calculus-2c",
+    "topic": "Calculus",
+    "label": 0,
+    "verdict": "supported",
+    "score": 0.9978,
+    "reasons": []
+   },
+   {
+    "id": "Calculus-2d",
+    "topic": "Calculus",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim negates something the source does not",
+     "claim uses every that the source does not"
+    ]
+   },
+   {
+    "id": "Calculus-3a",
+    "topic": "Calculus",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: tend",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "Calculus-3b",
+    "topic": "Calculus",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0481,
+    "reasons": [
+     "no source sentence supports this claim well enough (match 0.90)"
+    ]
+   },
+   {
+    "id": "Calculus-3c",
+    "topic": "Calculus",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: converge, guarante"
+    ]
+   },
+   {
+    "id": "Calculus-3d",
+    "topic": "Calculus",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim negates something the source does not",
+     "terms not in source: grow"
+    ]
+   },
+   {
+    "id": "Linear algebra-1a",
+    "topic": "Linear algebra",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim uses any that the source does not",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "Linear algebra-1b",
+    "topic": "Linear algebra",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: trivial"
+    ]
+   },
+   {
+    "id": "Linear algebra-1c",
+    "topic": "Linear algebra",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim negates something the source does not",
+     "claim uses any that the source does not",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "Linear algebra-1d",
+    "topic": "Linear algebra",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "most key words of the claim are not in the source",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "Linear algebra-2a",
+    "topic": "Linear algebra",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "number 0 not in source",
+     "claim negates something the source does not",
+     "most key words of the claim are not in the source"
+    ]
+   },
+   {
+    "id": "Linear algebra-2b",
+    "topic": "Linear algebra",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: flip, interchang"
+    ]
+   },
+   {
+    "id": "Linear algebra-2c",
+    "topic": "Linear algebra",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0496,
+    "reasons": [
+     "no source sentence supports this claim well enough (match 0.95)"
+    ]
+   },
+   {
+    "id": "Linear algebra-2d",
+    "topic": "Linear algebra",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0016,
+    "reasons": [
+     "no source sentence supports this claim well enough (match 0.84)"
+    ]
+   },
+   {
+    "id": "Linear algebra-3a",
+    "topic": "Linear algebra",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim uses only that the source does not",
+     "terms not in source: multiply, rescal, scale"
+    ]
+   },
+   {
+    "id": "Linear algebra-3b",
+    "topic": "Linear algebra",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.074,
+    "reasons": [
+     "no source sentence supports this claim well enough (match 0.89)"
+    ]
+   },
+   {
+    "id": "Linear algebra-3c",
+    "topic": "Linear algebra",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "number 0 not in source",
+     "claim uses may that the source does not"
+    ]
+   },
+   {
+    "id": "Linear algebra-3d",
+    "topic": "Linear algebra",
+    "label": 0,
+    "verdict": "supported",
+    "score": 0.9752,
+    "reasons": []
+   },
+   {
+    "id": "Logic design-1a",
+    "topic": "Logic design",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim negates something the source does not",
+     "claim uses nothing that the source does not",
+     "terms not in source: noth",
+     "same words but in a different order than the source"
+    ]
+   },
+   {
+    "id": "Logic design-1b",
+    "topic": "Logic design",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: high, low"
+    ]
+   },
+   {
+    "id": "Logic design-1c",
+    "topic": "Logic design",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.2204,
+    "reasons": [
+     "no source sentence supports this claim well enough (match 0.93)"
+    ]
+   },
+   {
+    "id": "Logic design-1d",
+    "topic": "Logic design",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim negates something the source does not",
+     "claim uses never that the source does not",
+     "terms not in source: never"
+    ]
+   },
+   {
+    "id": "Logic design-2a",
+    "topic": "Logic design",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0001,
+    "reasons": [
+     "terms not in source: arriv, copy"
+    ]
+   },
+   {
+    "id": "Logic design-2b",
+    "topic": "Logic design",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: rather, respond, signal, unlike"
+    ]
+   },
+   {
+    "id": "Logic design-2c",
+    "topic": "Logic design",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim uses whenever that the source does not"
+    ]
+   },
+   {
+    "id": "Logic design-2d",
+    "topic": "Logic design",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "claim uses only that the source does not",
+     "terms not in source: combinational"
+    ]
+   },
+   {
+    "id": "Logic design-3a",
+    "topic": "Logic design",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0001,
+    "reasons": [
+     "terms not in source: pick"
+    ]
+   },
+   {
+    "id": "Logic design-3b",
+    "topic": "Logic design",
+    "label": 1,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "terms not in source: appli, turn"
+    ]
+   },
+   {
+    "id": "Logic design-3c",
+    "topic": "Logic design",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0,
+    "reasons": [
+     "number 3 not in source",
+     "number 6 not in source"
+    ]
+   },
+   {
+    "id": "Logic design-3d",
+    "topic": "Logic design",
+    "label": 0,
+    "verdict": "unsupported",
+    "score": 0.0172,
+    "reasons": [
+     "no source sentence supports this claim well enough (match 0.90)"
+    ]
+   }
+  ]
+ },
+ "latency": {
+  "first_call_ms_cold_embed_cache": 123.53910000092583,
+  "median_ms_8claims_8passages": 107.83189999347087,
+  "p95_ms": 368.3732499994221,
+  "n_trials": 11,
+  "note": "new random passages every trial (no passage-embedding cache hits); threads=3; CPU shared with other jobs"
+ },
+ "created_at": "2026-12-10T17:55:43Z",
+ "limitations": [
+  "Trained on synthetic corruptions of corpus sentences; the hand-written hard set is the honest estimate and is reported separately.",
+  "Cannot do multi-sentence reasoning: evidence is matched sentence by sentence (best-matching sentence plus union-level lexical features).",
+  "A claim supported only by combining two sentences may be flagged unsupported (false withholding is the safe failure).",
+  "Subtle semantic errors (wrong causal direction, necessary vs sufficient, swapped definitions) are only weakly detected.",
+  "Numbers rule is purely lexical: a number that appears elsewhere in a passage counts as present.",
+  "English prose only; tables, code and formulas are out of distribution."
+ ]
+}
