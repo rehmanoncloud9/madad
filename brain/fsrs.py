@@ -82,12 +82,13 @@ def next_difficulty(difficulty: float, grade: int) -> float:
 
 def _post_lapse_stability(difficulty: float, stability: float,
                           retrievability_at_review: float) -> float:
-    return max(0.1, WEIGHTS[11]
-               * math.exp(WEIGHTS[12] * (difficulty - 1.0))
-               * ((stability ** (-WEIGHTS[13])) - 1.0)
-               * math.exp(WEIGHTS[14] * (1.0 - retrievability_at_review))
-               * stability
-               + 0.1)
+    # Published FSRS-4.5 form: w11 * D^-w12 * ((S+1)^w13 - 1) * e^(w14(1-R)).
+    # Forgetting never makes a memory MORE durable, hence the cap at S.
+    fresh = (WEIGHTS[11]
+             * (difficulty ** -WEIGHTS[12])
+             * ((stability + 1.0) ** WEIGHTS[13] - 1.0)
+             * math.exp(WEIGHTS[14] * (1.0 - retrievability_at_review)))
+    return max(0.1, min(fresh, stability))
 
 
 def _recall_stability(difficulty: float, stability: float,
@@ -205,11 +206,11 @@ def due_cards(card_keys: list, course: str, data_dir: str = "data",
     for key in card_keys:
         st = states.get(key)
         if st is None:
-            scored.append((float("inf"), key))  # new material first
+            scored.append((-1.0, key))  # new material first
             continue
         r = retrievability((now - st.get("last_ts", now)) / 86400.0,
                            st["stability"])
         if r < target_retention:
             scored.append((r, key))
-    scored.sort(key=lambda rs: -rs[0])  # lowest retrievability = most urgent
+    scored.sort(key=lambda rs: rs[0])  # lowest retrievability = most urgent
     return [key for _, key in scored]
