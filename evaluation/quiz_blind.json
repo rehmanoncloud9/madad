@@ -1,0 +1,522 @@
+[
+ {
+  "id": "de5d47d5f5b4fe03",
+  "course": "DBS",
+  "passage": "Derived tables can also be specified in multiple-table UPDATE and DELETE statements, but can only be used for reading data to specify rows to be updated or deleted. Generally, the view references must be updatable, meaning that they may be merged and not materialized. Composite views have more complex rules. For a view to be updatable there must be a one-to-one relationship between the rows in the view and the rows in the underlying table. There are also certain other constructs that make a view non-updatable. To be more specific, a view is not updatable if it contains any of the following and is a complex view: • Aggregate functions (SUM(), MIN(), MAX(), COUNT(), and so forth) • DISTINCT • GROUP BY • HAVING • UNION or UNION ALL • Subquery in the select list (fails for INSERT, okay for UPDATE, DELETE) • Certain joins (see additional join discussion later in this section) • Subquery in the WHERE clause that refers to a table in the FROM clause • Refers only to literal values (in this case, there is no underlying table to update) The View WITH CHECK OPTION Clause The WITH CHECK OPTION clause can be given for an updatable view to prevent inserts to rows for which the WHERE clause in the select_statement is not true.",
+  "question": "Which of the following constructs can make a view non-updatable?",
+  "options": [
+   "Aggregate functions (SUM(), MIN(), MAX(), COUNT(), and so forth)",
+   "GROUP BY",
+   "DISTINCT",
+   "HAVING"
+  ],
+  "claimed_key": 0
+ },
+ {
+  "id": "30a02ce5c3098f1f",
+  "course": "DLD",
+  "passage": "Problems With Latches The problem with the latch is that it responds to a change in the level of a clock pulse. A positive level response in the control input allows changes in the output when the D input changes while the clock pulse stays at logic-1. The key to solving the latch problem in flip flops is to ensure that changes are only allowed to occur during a signal transition (at the point in value change). A positive transition is called a positive-edge response. A negative transition is called a negative-edge response.",
+  "question": "What causes the latch to respond?",
+  "options": [
+   "A change in the level of a clock signal",
+   "A change in the level of a signal",
+   "A change in the level of a data signal",
+   "A change in the level of a clock pulse."
+  ],
+  "claimed_key": 3
+ },
+ {
+  "id": "814e5d95b2dfe977",
+  "course": "DBS",
+  "passage": "Single Row Functions What is a function? A function is similar to an operator in operation. A function is a name that performs a specific task. A function may or may not take values (arguments) but it always returns a value as the result. If function takes values then these values are to be given within parentheses after the function name. The following is the general format of a function. function [(argument-1, argument-2,...) ] If the function doesn’t take any value then function name can be used alone and even parentheses are not required. Single-row functions return a single result row for every row of a queried table or view. These functions can appear in select lists, WHERE clauses, START WITH and CONNECT BY clauses, and HAVING clauses. Arithmetic functions perform take numeric data; date functions take date type data and string functions take strings. Conversion functions are used to convert the given value from one type to another. Miscellaneous functions perform operations on any type of data. Group functions are used to perform operations on the groups created by GROUP BY clause.",
+  "question": "What is true about functions?",
+  "options": [
+   "A function always takes values (arguments) and never returns a value as the result.",
+   "A function may or may not take values (arguments) but it always returns a value as the result.",
+   "A function always takes values (arguments) but never returns a value as the result.",
+   "A function always takes values (arguments) and returns a value as the result."
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "73edb1849301bdef",
+  "course": "DBS",
+  "passage": "CS220: Database SystemsPage 2 Lab 01: MySQL Workbench & SQL Operators Introduction Data is a collection of raw facts and figures. It is being processed to obtain useful information to assist organization in taking better decisions. Database is an organized collection of related data. In order to manage the databases, Database Management Systems (DBMS) or Database Systems offer sets of programs and tools to efficiently access and manage the databases. Relational data model is used to model the databases in Database Systems in the form of relation (table) comprising of tuples (rows) and attributes (columns). Primary key is the unique identifier for the relation and foreign key is used for referential purposes by the relation to include or refer to other relations data. Structured Query Language (SQL) was developed at IBM San Jose Research Laboratory as a part of System R project. It is a declarative query language for querying a relational database. It also includes features for defining the structure of the data, for in serting and modifying data in the database, and for specifying security constraints. It is relational complete (it supports all six core relational algebra operations). SQL is a nonprocedural language.",
+  "question": "What are primary keys and foreign keys used for in a database?",
+  "options": [
+   "Primary keys are used to store the data of each row in a relation.",
+   "Primary keys are used to refer to other tables in the database.",
+   "Primary keys are used to uniquely identify each row in a relation, while foreign keys are used to establish relationships between tables.",
+   "Foreign keys are used to uniquely identify each column in a relation."
+  ],
+  "claimed_key": 2
+ },
+ {
+  "id": "5b6decd3adc34592",
+  "course": "ICT",
+  "passage": "Why use pseudo code? 5. Don’t be labor the obvious: In many cases, the type of a variable is clear from context; it is often unnecessary to make it explicit. 6. Takeadvantage of programmingshort-hands: Using if-then-else or looping structures is more concise than writing out the equivalentin English; Using parameters in specifying procedures is concise, clear, and accurate,and hence should not be omitted from pseudo code. 7. Use appropriatenaming conventions The human tendency follows the approach to follow what we see. If a programmer goes through a pseudo code, his approach will be the same as per it, so the naming must be simple and distinct.",
+  "question": "Why is using parameters in specifying procedures more concise, clear, and accurate compared to writing out the equivalent in English?",
+  "options": [
+   "Using if-then-else or looping structures is more concise than writing out the equivalentin English; Using parameters in specifying procedures is concise, clear, and accurate,and hence should not be omitted from pseudo code.",
+   "Using if-then-else or looping structures is more concise than writing out the equivalentin English; Using parameters in specifying procedures is concise, clear, and accurate,and hence should not be omitted from pseudo code.",
+   "Using if-then-else or looping structures is more concise than writing out the equivalentin English; Using parameters in specifying procedures is concise, clear, and accurate,and hence should not be omitted from pseudo code.",
+   "Parameters in specifying procedures is concise, clear, and accurate, and hence should not be omitted from pseudo code."
+  ],
+  "claimed_key": 3
+ },
+ {
+  "id": "0c22f03154f3d0b7",
+  "course": "DBS",
+  "passage": "Single Row Functions What is a function? A function is similar to an operator in operation. A function is a name that performs a specific task. A function may or may not take values (arguments) but it always returns a value as the result. If function takes values then these values are to be given within parentheses after the function name. The following is the general format of a function. function [(argument-1, argument-2,...) ] If the function doesn’t take any value then function name can be used alone and even parentheses are not required. Single-row functions return a single result row for every row of a queried table or view. These functions can appear in select lists, WHERE clauses, START WITH and CONNECT BY clauses, and HAVING clauses. Arithmetic functions perform take numeric data; date functions take date type data and string functions take strings. Conversion functions are used to convert the given value from one type to another. Miscellaneous functions perform operations on any type of data. Group functions are used to perform operations on the groups created by GROUP BY clause.",
+  "question": "Which type of function can be used to perform operations on any type of data?",
+  "options": [
+   "Arithmetic functions",
+   "Miscellaneous functions",
+   "Date functions",
+   "String functions"
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "b6a29ef55628c707",
+  "course": "DLD",
+  "passage": "F(A,B,C,D)=∑(1,3,4,11,12,13,14,15) Connect inputs A and B to the selection lines. The input requirements for the four data lines will be a function of the variables C and D. The values of these variables are obtained by expressing F as a function of C and D for each of the four cases when AB=00, 01,10and 11. These functions must be implemented with external gates. Problem No-7 Design a “disk spinning” animation circuit for a CD player. The input to the circuit will be a 3-bit binary number A1, A2, A3 provided by another circuit. It will count from 0 to 7 in binary, and then it will repeat. The animation will appear on the top four lights of the LED display of Figure P7, i.e on X1, X2, X7, and X6, going clockwise. The animation should consist of a blank spo t on a disk spinning around once, beginning with X 1. Then, the entire disk should blink on and off twice. Figure P7 Disk Spinning Animation Circuit Design the circuit using only 2, 3, and 4-input NOR gates and inverters. Try to minimize the number o f gates required. Any solution which uses 11 or fewer gates (not counting the inverters for the inputs) is acceptable. Problem No-8 Design a combinational circuit with three inputs, x, y, and z, and three outputs, A, B, and C.",
+  "question": "What are the four cases where the input AB is 00, 01, 10, and 11?",
+  "options": [
+   "00, 01, 10, and 11",
+   "00, 01, 10, and 11",
+   "00, 01, 10, and 11",
+   "00, 01, 10, and 11"
+  ],
+  "claimed_key": 0
+ },
+ {
+  "id": "3c0d2841d6e7bec6",
+  "course": "OOP",
+  "passage": "Once it has handled the interrupt, it returns to what it was doing before the inte rrupt occurred. For example, when you press a key on your computer keyboard, a keyboard interru pt is sent to the CPU. The CPU responds to this signal by interrupting what it is doing, reading the key that you pressed, processing it, and then returning to the task it was performi ng before you pressed the key. Again, you should understand that this is a purely mechanica l process: A device signals an interrupt simply by turning on a wire. The CPU is built so that when that wire is turned on, the CPU saves enough information about what it is currently d oing so that it can return to the same state later. This information consists of the conte nts of important internal registers such as the program counter. Then the CPU jumps to some predet ermined memory location and begins executing the instructions stored there. Those i nstructions make up an interrupt handler that does the processing necessary to respond to the interru pt. (This interrupt handler is part of the device driver software for the device that sign alled the interrupt.) At the end of",
+  "question": "What does the CPU do after handling an interrupt?",
+  "options": [
+   "The CPU sends another interrupt signal.",
+   "The CPU continues executing the interrupt handler.",
+   "The CPU returns to its previous task.",
+   "The CPU saves the current state of the device."
+  ],
+  "claimed_key": 2
+ },
+ {
+  "id": "72e8abe086efad06",
+  "course": "DLD",
+  "passage": "Problem No-19 Design a Gray code converter to drive a seven-segment indicator. The four inputs to the converter circuit (A, B, C, and D) represent a decimal digit coded using the Gray code. Assume that only input combinations representing the digits 0 through 9 can occur as inputs, so that the six unused combinations are don’t care terms. Implement your design with Two-Level NAND-NAND form. Try to minimize the number of gates and inverter as required. The variables A, B, C and D will be available from the toggle switches. Problem No-20 A simple security system for two doors consis ts of a card reader and a keypad. A person may open a door if he or she has a card containing the corresponding code and enters an authorized keypad code for that card. The outputs from the card reader are as follows: A B No card inserted 0 0 Valid code for door1 0 1 Valid code for door2 1 1 Invalid card code 1 0 To unlock a door, a person must hold down the proper keys on the keypad and, then, insert the card in the reader. The authorized keypad codes for door1 are 3-bit odd numbers whereas authorized keypad codes for door2 are the 3-bit even numbers. If the card has an invalid code or if the wrong keypad code is entered, the alarm will ring when the card is inserted. If the",
+  "question": "What is the condition for a person to open a door based on the card reader's outputs?",
+  "options": [
+   "A person may open a door if the card contains an invalid code and the correct keypad code is entered.",
+   "A person may open a door if the card contains a valid code and the incorrect keypad code is entered.",
+   "A person may open a door if the card contains a valid code and the correct keypad code is entered.",
+   "A person may open a door if the card contains an invalid code and the incorrect keypad code is entered."
+  ],
+  "claimed_key": 2
+ },
+ {
+  "id": "43630cb478b90419",
+  "course": "ICT",
+  "passage": "PART 3: SCENARIO-BASED QUESTIONS Scenario 1: Network Design Q: A company with 50 employees needs a network. They have multiple departments that need to share resources securely. Which topology would you recommend and why? A: Star topology with VLANs. Star topology for easy management and troubleshooting, VLANs to separate departments for security. Scenario 2: E-commerce Security Q: An e-commerce site needs to secure user payments and personal data. What security measures would you implement? A: HTTPS, input validation, parameterized queries, CSRF tokens, rate limiting, regular security updates, and PCI DSS compliance. Scenario 3: Database Selection Q: A social media startup needs to handle user relationships, posts, and real -time messaging. Which database type would you recommend and why? A: Combination of SQL for user data and transactions (ACID compliance) and NoSQL/graph database for relationships and real-time features. Scenario 4: Web Application Architecture Q: A news portal wants to become interactive with user comments and personalized content. How would you transform it from website to web application? A: Add backend APIs for user authentication, comment system, personalization algorithms, and real -time updates using AJAX/Web Sockets.",
+  "question": "Which database type would you recommend for a social media startup that needs to handle user relationships, posts, and real-time messaging, and why?",
+  "options": [
+   "Relational database",
+   "Object-Oriented database",
+   "NoSQL/graph database",
+   "SQL database"
+  ],
+  "claimed_key": 2
+ },
+ {
+  "id": "a1f9991c260497c2",
+  "course": "DBS",
+  "passage": "Single Row Functions What is a function? A function is similar to an operator in operation. A function is a name that performs a specific task. A function may or may not take values (arguments) but it always returns a value as the result. If function takes values then these values are to be given within parentheses after the function name. The following is the general format of a function. function [(argument-1, argument-2,...) ] If the function doesn’t take any value then function name can be used alone and even parentheses are not required. Single-row functions return a single result row for every row of a queried table or view. These functions can appear in select lists, WHERE clauses, START WITH and CONNECT BY clauses, and HAVING clauses. Arithmetic functions perform take numeric data; date functions take date type data and string functions take strings. Conversion functions are used to convert the given value from one type to another. Miscellaneous functions perform operations on any type of data. Group functions are used to perform operations on the groups created by GROUP BY clause.",
+  "question": "What are group functions used for?",
+  "options": [
+   "Group functions are used to perform operations on the groups created by GROUP BY clause.",
+   "Group functions are used to perform operations on the groups created by GROUP BY clause.",
+   "Group functions are used to perform operations on the groups created by GROUP BY clause.",
+   "Group functions are used to perform operations on the groups created by GROUP BY clause."
+  ],
+  "claimed_key": 3
+ },
+ {
+  "id": "4d9aa91d099bdffa",
+  "course": "DLD",
+  "passage": "Divide By 3 Counter Frequency division by an odd number is also possible. The circuit is a demonstration of a divide-by-3 counter. No gates are required to control the sequence if JK flip-flops are used; feeding the output signals back to the appropriate inputs is sufficient. Of course, it is not possible to get a symmetrical (50% duty cycle) square wave with this circuit. The A output is at logic 1 for two clock pulses out of three; the B output is at logic 1 for one clock pulse out of three. Thus, duty cycles of 1/3 (33.333%) and 2/3 (66.667%) are available. A CLK B",
+  "question": "What is necessary to control the sequence of a divide-by-3 counter using JK flip-flops?",
+  "options": [
+   "A gate is required.",
+   "Two gates are required.",
+   "No gates are required.",
+   "Three gates are required."
+  ],
+  "claimed_key": 2
+ },
+ {
+  "id": "34dfe37b3ae372dd",
+  "course": "OOP",
+  "passage": "ArrayList<Point> points; // The points on the curve. } Note that this class has been declared to “ implement Serializable ”. This allows objects of type CurveData to be written in binary form to an ObjectOutputStream. See Subsection 11.1.6. Let’s think about how the data for a sketch could be saved to an ObjectOuputStream. The sketch is displayed on the screen in an object of type SimplePaintPanel, which is a subclass of JPanel. All the data needed for the sketch is stored in instance vari ables of that object. One possibility would be to simply write the entire SimplePaintPanel component as a single object to the stream. The could be done in a method in the SimplePaintPanel class with the statement outputStream.writeObject(this); where outputStream is the ObjectOutputStream and “ this” refers to the SimplePaintPanel itself. This statement saves the entire current state of the panel.",
+  "question": "One possibility would be to simply write the entire SimplePaintPanel component as a single object to the stream.",
+  "options": [
+   "ObjectOutputStream",
+   "SimplePaintPanel",
+   "JPanel",
+   "SimplePaintPanel"
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "740bc7265f4bf466",
+  "course": "ICT",
+  "passage": "Scenario: A web form on a company’s customer login page accepts user input directly into a database query. An attacker enters ' OR '1'='1 into the username field and gains access without a valid password.Question: What vulnerability was exploited? What is the most effective long-term mitigation? Expected Answer:Vulnerability: SQL Injection. This occurs when user input is directly embedded into a database command. The classic ' OR '1'='1 payload exploits this by escaping the username field and appending a condition that is always true (1=1), tricking the system into granting access. Primary Mitigation: Implement parameterized queries (prepared statements). This is the most reliable defense as it ensures the database distinguishes between code instructions and user-supplied data. Hands On Practice Questions:",
+  "question": "What is the most effective long-term mitigation for SQL injection vulnerabilities?",
+  "options": [
+   "SQL Injection",
+   "SQL Injection",
+   "Buffer overflow attacks",
+   "Cross-site scripting (XSS) attacks"
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "cbaaae73b5cd8aee",
+  "course": "DBS",
+  "passage": "Single Row Functions What is a function? A function is similar to an operator in operation. A function is a name that performs a specific task. A function may or may not take values (arguments) but it always returns a value as the result. If function takes values then these values are to be given within parentheses after the function name. The following is the general format of a function. function [(argument-1, argument-2,...) ] If the function doesn’t take any value then function name can be used alone and even parentheses are not required. Single-row functions return a single result row for every row of a queried table or view. These functions can appear in select lists, WHERE clauses, START WITH and CONNECT BY clauses, and HAVING clauses. Arithmetic functions perform take numeric data; date functions take date type data and string functions take strings. Conversion functions are used to convert the given value from one type to another. Miscellaneous functions perform operations on any type of data. Group functions are used to perform operations on the groups created by GROUP BY clause.",
+  "question": "What is true about functions based on the given passage?",
+  "options": [
+   "Functions can take multiple arguments but return only one value.",
+   "Functions can either take arguments or not, but they always return a value.",
+   "Functions always take arguments and return a value.",
+   "Functions can take arguments and return multiple values."
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "7630c87eced9651c",
+  "course": "OOP",
+  "passage": "The union of two sets A and B is a set that contains all the elements that are in A together wit h all the elements that are in B. The intersection of A and B is the set that contains elements that are in both A and B. The difference of A and B is the set that contains all the elements of A except for those elements that are also in B. Suppose that A and B are variables of type set in Java. The mathematical operations on A and B can be computed using methods from the Set interface. In particular: A.addAll(B) computes the union of A and B; A.retainAll(B) computes the intersection of A and B; and A.removeAll(B) computes the difference of A and B. (These operations change the contents of the set A, while the mathematical operations create a new set without changing A, but that difference is not relevant to this exercise.) For this exercise, you should write a program that can be used as a “set calculator” for simple operations on sets of non-negative integers . (Negative integers are not allowed.) A set of such integers will be represented as a list of integers, separated by commas and, optionally, spaces and enclosed in square brack ets. For example: [1,2,3] or [17, 42, 9, 53,108] . The characters +, *, and - will be used for the union, intersection, and difference operations.",
+  "question": "What restriction applies to the representation of sets of non-negative integers?",
+  "options": [
+   "Negative integers are not allowed.",
+   "The set can include negative integers.",
+   "Integers can be negative.",
+   "Positive integers are not allowed."
+  ],
+  "claimed_key": 0
+ },
+ {
+  "id": "2ca7abd3e19804eb",
+  "course": "DBS",
+  "passage": "CS220: Database Systems Page 4 Updatable and Insertable Views Some views are updatable and references to them can be used to specify tables to be updated in data change statements. That is, you can use them in statements such as UPDATE, DELETE, or INSERT to update the contents of the underlying table. Derived tables can also be specified in multiple-table UPDATE and DELETE statements, but can only be used for reading data to specify rows to be updated or deleted. Generally, the view references must be updatable, meaning that they may be merged and not materialized. Composite views have more complex rules. For a view to be updatable there must be a one-to-one relationship between the rows in the view and the rows in the underlying table. There are also certain other constructs that make a view non-updatable.",
+  "question": "What is the purpose of using derived tables in UPDATE and DELETE statements?",
+  "options": [
+   "To specify tables to be updated or deleted in data change statements.",
+   "To specify rows to be updated or deleted.",
+   "To specify tables to be updated in data change statements.",
+   "To specify tables to be deleted in data change statements."
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "f8c20ab3911de33f",
+  "course": "DBS",
+  "passage": "CS220: Database Systems Page 6 There are two types of privileges: Object privileges • Object privileges are granted on a specific object. The owner of the object has all the privileges on the object. The privileges can be on data (to read, modify, delete, add, or reference), on a program (to execute), or to modify an object (to change the structure). System privileges • System privileges are the privileges that enable the user to perform an action on any schema in the database. They do not specify an object, but are granted at the database level. Like object privileges, system privileges also can be granted to a user. They are usually granted by DBA. Both system privileges and object privileges can be granted to a role. PUBLIC is a user group defined in the database; it is not a database user or a role. Every user in the database belongs to this group. So if privileges are granted to PUBLIC, they are available to all users of the database. Granting Object Privileges Suppose user AHMED owns tables CUSTOMER (Customer_ID, Name, Address) and ORDER (Order_ID, Date, Customer_ID). AHMED wants to grant read and update privileges on CUSTOMER table to user YASIR.",
+  "question": "Who has all the privileges on the CUSTOMER table?",
+  "options": [
+   "The public group",
+   "The owner of the CUSTOMER table, user AHMED.",
+   "The user YASIR",
+   "The database system"
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "ca4f32e9ecb3d4f0",
+  "course": "DLD",
+  "passage": "If somehow we are able to do that, then the verification or testing of the system takes a lot of time and we have No before-hand method to verify the functionality of our system unless we have physical systems in our hands. In order to overcome this problem and several other issues, the computer languages for designing and simulating circuits have been introduced so that we can verify the functionality of our system and modify if needed before actually producing a physical hardware system. As opposed to our conventional computer programming languages (in which we are programming the Computer, the existing hardware), the languages used to design circuits are essentially defining and describing the new hardware we want to produce so these languages are termed as Hardware Description Languages and fall in category of low-level programming languages. Although most of the HDLs are used for digital circuits, yet there are some modifications which allow analog components to be included is design as well. The two major versions of HDL are VHDL and Verilog HDL. We would be using the Verilog HDL or Verilog in this course. The software we would be using for compiling and simulating Verilog is ModelSim SE 5.7f.",
+  "question": "Which language is used for designing circuits that can include both digital and analog components?",
+  "options": [
+   "VHDL",
+   "ModelSim SE 5.7f",
+   "Verilog HDL",
+   "Both VHDL and Verilog HDL"
+  ],
+  "claimed_key": 2
+ },
+ {
+  "id": "a93f297f0585e41f",
+  "course": "DBS",
+  "passage": "CS220: Database Systems Page 3 as CREATE VIEW. If the view does exist, CREATE OR REPLACE VIEW is the same as ALTER VIEW. The ALTER VIEW statement does the same thing as CREATE OR REPLACE. The full ALTER statement looks like this: ALTER [<algorithm attributes>] VIEW [<database>.]< name> [(<columns>)] AS <SELECT statement> [<check options>] The select_statement is a SELECT statement that provides the definition of the view. (Selecting from the view selects, in effect, using the SELECT statement.) The select_statement can select from base tables or other views. The view definition is “frozen” at creation time. Changes to the underlying tables afterward do not affect the view definition. For example, if a view is defined as SELECT * on a table, new columns added to the table later do not become part of the view. The CREATE VIEW statement requires the CREATE VIEW privilege for the view, and some privilege for each column selected by the SELECT statement. For columns used elsewhere in the SELECT statement, you must have the SELECT privilege. If the OR REPLACE clause is present, you must also have the DROP privilege for the view.",
+  "question": "Does changing the underlying tables affect the view definition?",
+  "options": [
+   "Yes, the view definition is permanently frozen after creation.",
+   "Yes, the view definition is affected by any changes to the underlying tables.",
+   "Yes, changing the underlying tables always affects the view definition.",
+   "No"
+  ],
+  "claimed_key": 3
+ },
+ {
+  "id": "b3de27de930384cd",
+  "course": "ICT",
+  "passage": "Von Neumann Model Von-Neumann proposed his computer architecture design in 1945 which was later known as Von-Neumann Architecture. It consisted of a Control Unit, Arithmetic, and Logical Memory Unit (ALU), Registers and Inputs/Outputs. Von Neumann architecture is based on the stored-program computer concept, where instruction data and program data are stored in the same memory. This design is still used in most computers produced today.",
+  "question": "What is the basis for Von Neumann architecture?",
+  "options": [
+   "The Von Neumann architecture is based on the concept of a central processing unit.",
+   "The Von Neumann architecture is based on the concept of a hard disk drive.",
+   "The Von Neumann architecture is based on the concept of a floppy disk drive.",
+   "The stored-program computer concept"
+  ],
+  "claimed_key": 3
+ },
+ {
+  "id": "a5bf3480e9863e92",
+  "course": "ICT",
+  "passage": "There are two canonical forms for Boolean expressions: sum-of-products and product-of-sums. Recall the Boolean product is the AND operation and the Boolean sum is the OR operation. In the sum-of-products form, ANDed variables are ORed together. For example: In the product-of-sums form, ORed variables are ANDed together: For example: Boolean Algebra",
+  "question": "What are the two canonical forms for Boolean expressions?",
+  "options": [
+   "sum-of-products and product-of-products",
+   "sum-of-products and product-of-sums and sum-of-products",
+   "sum-of-products and product-of-sums",
+   "sum-of-products and product-of-sums"
+  ],
+  "claimed_key": 2
+ },
+ {
+  "id": "8873f22ffd21a97a",
+  "course": "OOP",
+  "passage": "The value on the right-hand side of the assignment can be one of th e enum constants of type Season. Remember to use the full name of the constant, including “Sea son”! For example: vacation = Season.SUMMER; You can print out an enum value with an output statement such as System.out.print(vacation). The output value will be the name of the enum constant (withou t the “Season.”). In this case, the output would be “SUMMER”. Because an enum is technically a class, the enum values are te chnically objects. As objects, they can contain subroutines. One of the subroutines in every enum value is named ordinal(). When used with an enum value, it returns the ordinal number of the value in the list of values of the enum. The ordinal number simply tell s the position of the value in the list. That is, Season.SPRING.ordinal() is the int value 0, Season.SUMMER.ordinal() is 1, Season.FALL.ordinal() is 2, and Season.WINTER.ordinal() is 3. (You will see over and over again that computer scientists like to start counting a t zero!) You can, of course, use the ordinal() method with a variable of type Season, such as vacation.ordinal() in our example. Right now, it might not seem to you that enums are all that usef ul. As you work though the rest of the book, you should be convinced that they are.",
+  "question": "Which method is always present in every enum value?",
+  "options": [
+   "toString()",
+   "ordinal()",
+   "equals()",
+   "hashCode()"
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "6b0f5437c08c4c53",
+  "course": "ICT",
+  "passage": "Mimic good code and good English: It is still important that variable names be mnemonic, comments be included where useful, and English phrases be comprehensible (full sentences are usually not necessary). Ignore unnecessary details: you shouldn’t obsess about syntax at all Arrange the sequence of tasks and write the pseudo code accordingly Aim of the algorithm: Start with the statement of a pseudo code which establishes the main goal or the aim. Example: This program will allow the user to check the number whether it's even or odd. Why use pseudo code?",
+  "question": "What are the three key aspects to consider when writing good code and good English?",
+  "options": [
+   "Mimic good code and good English: It is still important that variable names be mnemonic, comments be included where useful, and English phrases be comprehensible (full sentences are usually not necessary).",
+   "Mimic good code and good English: It is still important that variable names be mnemonic, comments be included where useful, and English phrases be comprehensible (full sentences are usually not necessary).",
+   "Mimic good code and good English: It is still important that variable names be mnemonic, comments be included where useful, and English phrases be comprehensible (full sentences are usually not necessary).",
+   "Mimic good code and good English: It is still important that variable names be mnemonic, comments be included where useful, and English phrases be comprehensible (full sentences are usually not necessary)."
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "abc1580a9285519c",
+  "course": "DLD",
+  "passage": "Flip Flop The state of a latch or a flip flop is switched by a change in the control input. The momentary change in the control input, called a trigger, causes a transition in the flip flop. As long as the control input is enabled, the data in and data out can be changed. Typically the output of a flip flop is used as an input of the combinational circuit which in turn provides input back to the flip flop (next slide). If a latch is used, we run the risk of unpredictable results because the latch changes output for as long as the control input is enabled. If the input changes while the clock pulse (control input) is still in logic 1 level, the output will change as per the new input Therefore, the output of a latch cannot be applied directly or through combinational logic to the input of the same or another latch. Flip flop circuits are constructed in such a way as to make them operate properly when they are part of a sequential circuit that employs a common clock.",
+  "question": "What is the purpose of using a flip flop in a sequential circuit?",
+  "options": [
+   "C. To increase the clock frequency.",
+   "To ensure proper operation when part of a sequential circuit.",
+   "B. To bypass the clock signal.",
+   "A. To provide a direct input to the flip flop."
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "8aff318283e957b3",
+  "course": "DBS",
+  "passage": "Each subclass carries subclass-specific attributes beyond the FK to persons. Justification: The specialisation is disjoint per case (a person cannot be both suspect and victim in the same case, enforced by triggers trg_disjoint_suspect, trg_disjoint_victim, trg_disjoint_witness). However it is partial (not every person needs a case role). Each subclass has meaningfully different attributes (motive/threat_level vs statement/injury_description vs reliability_rating), making Option 8A the correct choice. Option 8D would have required adding Boolean columns to a table that is not the natural owner of case-role semantics. The role a person plays in a specific case (SUSPECT, VICTIM, WITNESS) is captured through three dedicated subclass tables: case_suspects, case_victims, and case_witnesses. Each table has a composite PK (case_id, person_id) and carries role-specific attributes. This is the correct relational representation under Option 8A, capturing role-in-context with subclass-specific data rather than a single flag on the person entity. The legacy case_persons table was dropped and replaced by these three tables.",
+  "question": "Which option correctly represents the relational representation of the case role-specific attributes?",
+  "options": [
+   "Option 8B: Option 8B is incorrect because it suggests adding Boolean columns to a table that is not the natural owner of case-role semantics.",
+   "Option 8D: Option 8D is incorrect because it would have required adding Boolean columns to a table that is not the natural owner of case-role semantics.",
+   "Option 8C: Option 8C is incorrect because it implies that the role a person plays in a specific case is captured through a single flag on the person entity.",
+   "Option 8A"
+  ],
+  "claimed_key": 3
+ },
+ {
+  "id": "907293530354a738",
+  "course": "OOP",
+  "passage": "This makes it possible to use my custom dialog boxes in much the same way as Java’s standard dialog bo xes are used. Custom dialog boxes are not difficult to create and to use, if yo u already know about frames. I will not discuss them further here, but you can look at the so urce code file SetImageSizeDialog.java as a model. 12.5.6 Preferences Most serious programs allow the user to set preferences. A preference is really just a piece of the program’s state that is saved between runs of the program . In order to make preferences persistent from one run of the program to the next, the prefer ences could simply be saved to a file in the user’s home directory. However, there would then b e the problem of locating the file. There would be the problem of naming the file in a way that avoid s conflicts with file names used by other programs. And there would be the problem of clut tering up the user’s home directory with files that the user shouldn’t even have to know about. To deal with these problems, Java has a standard means of hand ling preferences. It is defined by the package java.util.prefs. In general, the only thing that you need from this package is Preferences.",
+  "question": "What does the Java package `java.util.prefs` provide?",
+  "options": [
+   "The Java package `java.util.prefs` provides a standard means of saving preferences.",
+   "The Java package `java.util.prefs` provides a standard means of using preferences.",
+   "The Java package `java.util.prefs` provides a standard means of loading preferences.",
+   "The Java package `java.util.prefs` provides a standard means of handling preferences."
+  ],
+  "claimed_key": 3
+ },
+ {
+  "id": "2e6a82d4e5f4d227",
+  "course": "OOP",
+  "passage": "A token is a meaningful string of characters that cannot, for the purposes at hand, b e further broken down into smaller meaningful pieces. A token can, for example, be an individua l word or a string of characters that represents a value of type double. In the case of a scanner, tokens must be separated by “delimiters.” By default, the delimiters are whitespace ch aracters such as spaces and end-of-line markers. In normal processing, whitespace characters serv e simply to separate tokens and are discarded by the scanner. A scanner has instance methods for reading tokens of various types. Suppose that scanner is an object of type Scanner. Then we have: scanner.next() — reads the next token from the input source and returns it as a String. scanner.nextInt(), scanner.nextDouble(), and so on — reads the next token from the input source and tries to convert it to a value of type int, double, and so on. There are methods for reading values of any of the primitive types. scanner.nextLine() — reads an entire line from the input source, up to the next end - of-line and returns the line as a value of type String. The end-of-line marker is read but is not part of the return value. Note that this method is not based on tokens.",
+  "question": "What are the default delimiters used by a scanner?",
+  "options": [
+   "delimiters are characters that represent values of type String.",
+   "delimiters are whitespace characters such as spaces and end-of-line markers.",
+   "delimiters are characters that represent values of type int.",
+   "delimiters are characters that represent values of type double."
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "d8b2c34721a270dd",
+  "course": "OOP",
+  "passage": "548 CHAPTER 11. FILES AND NETWORKING classes, the close() method can throw an IOException, which must be handled; however, both PrintWriter and TextReader override this method so that it cannot throw such exceptions .) If you forget to close a file, the file will ordinarily be closed au tomatically when the program terminates or when the file object is garbage collected, but i n the case of an output file, some of the data that has been written to the file might be lost. This can occur because data that is written to a file can be buffered ; that is, the data is not sent immediately to the file but is retained in main memory (in a “buffer”) until a larger chunk of data is ready to be written. This is done for efficiency. The close() method of an output stream will cause all the data in the buffer to be sent to the file. Every output stream also has a flush() method that can be called to force any data in the buffer to be written to the file wi thout closing the file. As a complete example, here is a program that will read number s from a file named data.dat, and will then write out the same numbers in reverse order to a nother file named result.dat. It is assumed that data.dat contains only one number on each line. Exceptionhandling is used to check for problems along the way.",
+  "question": "The close() method of an output stream will cause all the data in the buffer to be sent to the file.",
+  "options": [
+   "False",
+   "True",
+   "True",
+   "True"
+  ],
+  "claimed_key": 2
+ },
+ {
+  "id": "41672676e60ddc52",
+  "course": "DLD",
+  "passage": "If somehow we are able to do that, then the verification or testing of the system takes a lot of time and we have No before-hand method to verify the functionality of our system unless we have physical systems in our hands. In order to overcome this problem and several other issues, the computer languages for designing and simulating circuits have been introduced so that we can verify the functionality of our system and modify if needed before actually producing a physical hardware system. As opposed to our conventional computer programming languages (in which we are programming the Computer, the existing hardware), the languages used to design circuits are essentially defining and describing the new hardware we want to produce so these languages are termed as Hardware Description Languages and fall in category of low-level programming languages. Although most of the HDLs are used for digital circuits, yet there are some modifications which allow analog components to be included is design as well. The two major versions of HDL are VHDL and Verilog HDL. We would be using the Verilog HDL or Verilog in this course. The software we would be using for compiling and simulating Verilog is ModelSim SE 5.7f.",
+  "question": "What is the primary difference between Verilog HDL and VHDL in terms of their application?",
+  "options": [
+   "Verilog HDL and VHDL are both used for simulating digital circuits.",
+   "Verilog HDL is used for simulating analog components, while VHDL is used for simulating digital circuits.",
+   "Verilog HDL is used for simulating digital circuits, while VHDL is used for simulating both digital and analog components.",
+   "Verilog HDL can only simulate digital circuits, while VHDL can simulate both digital and analog components."
+  ],
+  "claimed_key": 2
+ },
+ {
+  "id": "dc2f0adb07ca6882",
+  "course": "OOP",
+  "passage": "When an event occurs, the program responds by executing an event-handling method . In order to program the behavior of a GUI, you have to write event-handling metho ds to respond to the events that you are interested in. The most common technique for handling events in Java is to us e event listeners . A listener is an object that includes one or more event-handli ng methods. When an event is detected by another object, such as a button or menu, the list ener object is notified and it responds by running the appropriate event-handling method . An event is detected or generated by an object. Another object, the listener, has the responsi bility of responding to the event. The event itself is actually represented by a third object, w hich carries information about the type of event, when it occurred, and so on. This division of re sponsibilities makes it easier to organize large programs. As an example, consider the OK button in the sample program. W hen the user clicks the button, an event is generated. This event is represented by a n object belonging to the class ActionEvent. The event that is generated is associated with the button; w e say that the button is the source of the event.",
+  "question": "Who is responsible for responding to events in Java?",
+  "options": [
+   "The user is responsible for responding to events.",
+   "The event is responsible for responding to events.",
+   "The event source is responsible for responding to events.",
+   "The listener is responsible for responding to events."
+  ],
+  "claimed_key": 3
+ },
+ {
+  "id": "8e8c6f114370461b",
+  "course": "DLD",
+  "passage": "Now three way switching can facilitate the switching ON/OFF from any location. The mechanism is such that if a single switch is on the bulb should be ON. Now if the second switch is turned on the bulb if switched on earlier is switched off. If two switches are already on and third switch is turned on then it should switch on the bulb. Implement with basic gates. Task No 3 The system is a speed warning device. It receives, on two lines, an indication of the speed limit on the highway. There are three possible values 45, 55, or 65 MPH. It receives from the automobile, on two other lines, an indication of speed of the vehicle. There are four possible values under 45, between 46 and 55, between 56 and 65, and over 65 MPH. It produces two outputs. The first f, indicates whether the car is going above the speed limit. The second g, indicates that the car is driving at “dangerous speed” – defined as either over 65 MPH or more than 10 MPH above the speed limit. Show how each of the inputs and outputs are coded (in terms of binary values) and complete the truth table for the system. PLO4/CLO4 | PLO4/CLO4 | PLO5/CLO5 | PLO8/CLO6 | PLO9/CLO7 Name | Reg.",
+  "question": "What feature of three-way switching allows for ON/OFF control from any location?",
+  "options": [
+   "Three-way switching is less reliable than two-way switching.",
+   "Three-way switching allows for ON/OFF control from any location.",
+   "Three-way switching can be used to control lights.",
+   "Three-way switching is only used in industrial settings."
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "657d2b5f78d15ebc",
+  "course": "ICT",
+  "passage": "IoT CHALLENGES Security, privacy and data sharing issues Because IoT devices are closely connected, all a hacker has to do is exploit one vulnerability to manipulate all the data, rendering it unusable. And manufacturers that don't update their devices regularly -- or at all -- leave them vulnerable to cybercriminals. However, hackers aren't the only threat to the internet of things; privacy is another major concern for IoT users. For instance, companies that make and distribute consumer IoT devices could use those devices to obtain and sell users' personal data. Challenges with IIoT: Security of data – same as above Reliability and stability – of IIoT sensors Connectivity of all the systems in IIoT setup – no maintenance envisioned? Blending legacy systems – IIoT is new in the market",
+  "question": "What are some of the main challenges IoT devices face?",
+  "options": [
+   "Connectivity of all the systems in IIoT setup",
+   "Security, privacy, and data sharing issues",
+   "Blending legacy systems",
+   "Reliability and stability"
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "942ea387325f1a54",
+  "course": "ICT",
+  "passage": "Computers as Information Processing System DATA is a collection of independent and unorganized facts. INFORMATION is the processed and organized data presented in a meaningful form. DATA PROCESSING is the course of doing things in a sequence of steps. COMPUTER is an electronic machine that follows a set of instructions in order that it may be able to accept and gather data and transform these into information.",
+  "question": "What is the definition of information?",
+  "options": [
+   "Information is the processed and organized data presented in a meaningful form.",
+   "DATA PROCESSING is the course of doing things in a sequence of steps.",
+   "COMPUTER is an electronic machine that follows a set of instructions in order that it may be able to accept and gather data and transform these into information.",
+   "DATA is the processed and organized data presented in a meaningful form."
+  ],
+  "claimed_key": 0
+ },
+ {
+  "id": "8573ac2d5de2f7a3",
+  "course": "OOP",
+  "passage": "12.1. IMAGES AND RESOURCES 615 individual pixel in the picture. The sample program PaintWithOffScreenCanvas.java is a little painting program that uses an off-screen canvas in this way. I n this program, the user can draw curves, lines, and various shapes; a “Tool” menu allows the u ser to select the thing to be drawn. There is also an “Erase” tool and a “Smudge” tool that I will ge t to later. A BufferedImage is used to store the user’s picture. When the user changes the pi cture, the changes are made to the image, and the changed image is then copied to the screen. No record is kept of the shapes that the user draws; the only record is the color of the indivi dual pixels in the off-screen image. (You should contrast this with the program SimplePaint2.java in Subsection 7.3.4, where the user’s drawing is recorded as a list of objects that represen t the shapes that user drew.) You should try the program (or the applet version in the on-li ne version of this section). Try drawing a Filled Rectangle on top of some other shapes. As you drag the mouse, the rectangle stretches from the starting point of the mouse drag to the cur rent mouse location.",
+  "question": "What program is used to create a painting program that uses an off-screen canvas?",
+  "options": [
+   "PaintWithOffScreenCanvas.java",
+   "PaintWithOffScreenCanvas.java",
+   "PaintWithOffScreenCanvas.java",
+   "PaintWithOffScreenCanvas.java"
+  ],
+  "claimed_key": 3
+ },
+ {
+  "id": "a44825d5b3e0b6e5",
+  "course": "DLD",
+  "passage": "Prime Implicants A prime implicant is a product term obtained by combining the maximum possible number of adjacent squares in the map. A single 1 on a map represents a prime implicant if it is not adjacent to any other 1. Two adjacent 1’s form a prime implicant, provided they are not within a group of four adjacent squares. Four adjacent 1’s form a prime implicant if they are not within a group of eight adjacent squares, and so on. If a minterm in a square is covered by only one prime implicant, that prime implicant is said to be essential. They are found by looking at each square marked with a 1 and checking the number of prime implicants that cover it. Those with only one prime implicant are essential.",
+  "question": "What is a prime implicant if a minterm in a square is covered by only one prime implicant?",
+  "options": [
+   "A prime implicant is a product term obtained by combining the maximum possible number of adjacent squares in the map.",
+   "An essential prime implicant",
+   "Two adjacent 1’s form a prime implicant, provided they are not within a group of four adjacent squares.",
+   "Four adjacent 1’s form a prime implicant if they are not within a group of eight adjacent squares, and so on."
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "2c082841d05a6c0f",
+  "course": "ICT",
+  "passage": "1.MFA is Non-Negotiable. It is the simplest, most effective barrier to credential-based attacks. 2.Segment Critical Networks. Separate IT (business) and OT (operational technology) systems to limit breach spread. 3.Have an IR Plan for Critical Assets. Know how to respond when operational technology is threatened. 4.The Basics Are Everything. Patching, MFA, and leastprivilege access prevent the vast majority of breaches. Key Security Takeaways:",
+  "question": "Which security practices are mentioned as the most effective barriers to credential-based attacks?",
+  "options": [
+   "Patching, MFA, and leastprivilege access",
+   "Using strong passwords and two-factor authentication",
+   "Firewalls and intrusion detection systems",
+   "Segmenting networks and having an IR plan"
+  ],
+  "claimed_key": 0
+ },
+ {
+  "id": "32c96f6dbe24933e",
+  "course": "DLD",
+  "passage": "level sensor in each tank produces a HIGH voltage when the level of chemical in the tank drops below a specified point. Design a circuit that monitors the chemical level and indicate when the level in any two of the tanks drops below the specified point. Draw the circuit using NAND – AND two-level implementation. Problem No-14 In a simple copy machine, a stop signal s is to be generated to stop the machine operation and energizing an indicator light whenever either of the following conditions exist: (1) There is no paper in the paper feeder tray or (2) the two micro switches in the paper path are activated, indicating a jam in the paper path. The presence of paper in the feeder tray is indicated by a HIGH at logic signal P. Each of the micro switches produces a l ogic signal (Q & R) that goes HIGH whenever a paper is passing over the switch to activate it. Design the logic circuit to produce a HIGH at output signals for the stated condition and implement it using two-input NAND gates only. Figure Problem 14: A Combinational Circuit Problem No-15 Professor Ali computes grades as follows: He uses only the first digit (that is, 9 for averages between 90 and 99). He never has an average of 100.",
+  "question": "What is the logic signal P used for in Professor Ali's grading system?",
+  "options": [
+   "The logic signal P is used to indicate the activation of a micro switch.",
+   "The logic signal P is used to indicate the presence of paper in the feeder tray.",
+   "The logic signal P is used to indicate the absence of paper in the feeder tray.",
+   "The logic signal P is used to indicate the jam in the paper path."
+  ],
+  "claimed_key": 1
+ },
+ {
+  "id": "d7a9986a40bff033",
+  "course": "ICT",
+  "passage": "Binary Number System Fundamentals The binary number system uses only two digits, 0 and 1, to represent all numerical values. This system is the foundation of digital electronics and computer programming. Advantages Binary numbers are well-suited for digital systems because they can be easily represented and manipulated using electronic circuits and components. Applications Binary numbers are used extensively in computer memory, data storage, and digital signal processing, enabling the efficient storage and processing of information.",
+  "question": "What is the fundamental characteristic of the binary number system?",
+  "options": [
+   "The binary number system uses only two digits, 0 and 1, to represent all numerical values.",
+   "The binary number system uses only two digits, 0 and 1, to represent all numerical values.",
+   "The binary number system uses only two digits, 0 and 1, to represent all numerical values.",
+   "The binary number system uses only two digits, 0 and 1, to represent all numerical values."
+  ],
+  "claimed_key": 3
+ },
+ {
+  "id": "15c3fcf965aeba49",
+  "course": "OOP",
+  "passage": "The sample program CustomComponentTest.java demonstrates using a MirrorText and a StopWatchLabel component. In this program, the two custom components and a button are ad ded to a panel that uses a FlowLayout as its layout manager, so the components are not arranged ver y neatly. If you click the button labeled “Change Text in this Program”, the t ext in all the components will be changed. You can also click on the stopwatch label to start and stop the stopwatch. When you do any of these things, you will notice that the component s will be rearranged to take the new sizes into account. This is known as “validating” the con tainer. This is done automatically when a standard component changes in some way that requires a change in preferred size or location. This may or may not be the behavior that you want. (V alidation doesn’t always cause as much disruption as it does in this program. For examp le, in a GridLayout, where all the components are displayed at the same size, it will have no eﬀect at all. I chose a FlowLayout for this example to make the eﬀect more obvious.) When the tex t is changed in a MirrorText",
+  "question": "What two components are demonstrated in the sample program CustomComponentTest.java?",
+  "options": [
+   "MirrorText and StopWatchLabel",
+   "FlowLayout",
+   "GridBagLayout",
+   "BorderLayout"
+  ],
+  "claimed_key": 0
+ }
+]
