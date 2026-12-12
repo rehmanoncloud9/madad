@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/guide/images/logo.svg" alt="Madad logo: a four-pointed star on a dark rounded square" width="96" height="96">
+
 # Madad
 
 **Your whole degree, in one sky.**
