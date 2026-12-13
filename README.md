@@ -97,6 +97,23 @@ Two halves that never share code. The **Engine** owns search: hash table, invert
 
 **And what did not work:** our first trained checker scored 47% on hand-written sentences, so we replaced it. The model's own quiz questions were good 14 times in 40, so it no longer writes them. Our review planner did not beat SM-2. Retrieval recall@5 is 0.48, below our 0.80 target. Nobody has yet measured whether Madad improves marks. All of it is in [Results](docs/guide/results.md).
 
+## Data
+
+- **Source:** Abdul Rehman's own course notes from three semesters at NUST: 16 courses, 5,016 files (PDFs, slides, Word files and scans). They are private and not redistributed. The repository shares code and results, not notes.
+- **Size after processing:** 39,580 searchable passages.
+- **Preprocessing:** text is extracted from PDF, PPTX and DOCX files, scans go through Tesseract OCR, the text is cleaned and split into passages, and each passage becomes 384 numbers (MiniLM embedding).
+- **Test sets, written by us:** 60 hand-written sentences, half of them false, for the checker. 23 questions for search. 54 held-out files with no text in common with training, for the course sorter. These are small, and the [results page](docs/guide/results.md) says what they do not prove.
+
+## Team
+
+| Member | Reg. no. | Contribution |
+|---|---|---|
+| Abdul Rehman | 576841 | Architecture, search engine, answer checking |
+| Muhammad Kaleem Sajjad | 544147 | Learner model, statistics |
+| Muhammad Affan | 577327 | Quizzes, interface, test data |
+
+Every member worked through the whole system and can explain it end to end.
+
 ## Documentation
 
 | Read this | To learn |
