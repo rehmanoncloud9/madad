@@ -8,11 +8,31 @@
 
 A private study room for university students. Give it your messy folders; it sorts them into courses, teaches from them, quizzes you on them, and shows what you are about to forget. All on your own laptop, with the Wi-Fi off.
 
-[Get started](docs/guide/getting-started.md) &nbsp; [Features](docs/guide/features.md) &nbsp; [Screens](docs/guide/screens.md) &nbsp; [User flows](docs/guide/user-flows.md) &nbsp; [How it works](docs/guide/architecture.md) &nbsp; [Results](docs/guide/results.md)
+<a href="https://madad-edu.vercel.app"><img src="https://img.shields.io/badge/Website-madad--edu.vercel.app-FF4D94?style=for-the-badge&labelColor=0E0B22" alt="Website: madad-edu.vercel.app"></a>
+<a href="https://youtu.be/sEZN0gHaYuI"><img src="https://img.shields.io/badge/Watch-5%20min%20demo-FF4D94?style=for-the-badge&logo=youtube&logoColor=white&labelColor=0E0B22" alt="Watch the 5 minute demo on YouTube"></a>
+<br>
+<img src="https://img.shields.io/badge/Works-offline-FFF7FA?style=flat-square&labelColor=0E0B22" alt="Works offline">
+<img src="https://img.shields.io/badge/Windows-10%20%7C%2011-FFF7FA?style=flat-square&labelColor=0E0B22" alt="Windows 10 and 11">
+<img src="https://img.shields.io/badge/Engine-C%2B%2B14-FFF7FA?style=flat-square&labelColor=0E0B22" alt="Engine in C++14">
+<img src="https://img.shields.io/badge/Brain-Python-FFF7FA?style=flat-square&labelColor=0E0B22" alt="Brain in Python">
+<img src="https://img.shields.io/badge/License-MIT-FFF7FA?style=flat-square&labelColor=0E0B22" alt="MIT license">
+
+[Website](https://madad-edu.vercel.app) &nbsp; [Demo video](https://youtu.be/sEZN0gHaYuI) &nbsp; [Get started](docs/guide/getting-started.md) &nbsp; [Features](docs/guide/features.md) &nbsp; [Screens](docs/guide/screens.md) &nbsp; [User flows](docs/guide/user-flows.md) &nbsp; [How it works](docs/guide/architecture.md) &nbsp; [Results](docs/guide/results.md)
 
 <img src="docs/guide/images/sky.jpg" alt="The Madad sky: eleven courses as coloured clusters of stars, grouped by semester" width="100%">
 
 <sub>One real library: 11 courses, 496 files, 38,959 passages, 101 topics. Every star is one passage.</sub>
+
+<table>
+<tr>
+<td align="center"><b>58 / 60</b><br><sub>sentences judged right<br>by the answer checker</sub></td>
+<td align="center"><b>96%</b><br><sub>unseen files filed<br>to the right course</sub></td>
+<td align="center"><b>2 ms</b><br><sub>keyword search over<br>10,000 passages</sub></td>
+<td align="center"><b>0</b><br><sub>uploads, accounts<br>or subscriptions</sub></td>
+</tr>
+</table>
+
+<sub>CS272 Artificial Intelligence, NUST SEECS · Dr. Sohail Iqbal · Abdul Rehman, Muhammad Kaleem Sajjad, Muhammad Affan</sub>
 
 </div>
 
